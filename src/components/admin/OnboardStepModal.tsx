@@ -19,6 +19,7 @@ import {
   provisionOnboardAccount, assignOnboardRole, issueOnboardCredentials, issueOnboardAssets,
   type Onboardee,
 } from '@/services/userOpsService';
+import { apiEnabled, apiProvisionUser, apiSetUserRole, apiSetUserMfa } from '@/lib/api';
 
 const INPUT = 'w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30';
 const LABEL = 'block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1';
@@ -54,6 +55,12 @@ export function OnboardStepModal({
   // Step 4 — assets
   const [assets, setAssets] = useState<string[]>(() => (onboardee.assets && onboardee.assets.length > 0 ? onboardee.assets : ['Laptop', 'Mobile phone', 'Access card']));
 
+  // Live backend: step 1 creates the real account (server generates + emails the
+  // temporary password, shown here once and never stored in AIMS data).
+  const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState<{ email: string; password: string; emailSent: boolean } | null>(null);
+  const serverAccountId = onboardee.account?.serverUserId;
+
   const needsLogin = stepId !== 's1';
   const blocked = needsLogin && !hasLogin;
 
@@ -71,7 +78,40 @@ export function OnboardStepModal({
     }
   };
 
-  const run = () => {
+  const runServer = async (): Promise<boolean> => {
+    if (stepId === 's1') {
+      if (!emailValid) { showToast({ title: 'Invalid Email', message: 'Enter a valid work email for the new login.', type: 'error' }); return false; }
+      const res = await apiProvisionUser({ email: email.trim(), name: onboardee.name, role, department: department || undefined });
+      if (!res.ok) { showToast({ title: 'Provisioning Failed', message: res.error, type: 'error' }); return false; }
+      const updated = provisionOnboardAccount(onboardee.id, {
+        loginEmail: res.data.credentials.loginEmail, temporaryPassword: '', position, department, role, serverUserId: res.data.user.id,
+      }, actor);
+      if (!updated) { showToast({ title: 'Provisioning Failed', message: 'This hire is no longer in the pipeline.', type: 'error' }); return false; }
+      setIssued({ email: res.data.credentials.loginEmail, password: res.data.credentials.temporaryPassword, emailSent: res.data.emailSent });
+      showToast({ title: 'Account Created', message: `${res.data.credentials.loginEmail} can now sign in to AIMS.`, type: 'success' });
+      return false; // keep the modal open to show the one-time password
+    }
+    if (stepId === 's2' && serverAccountId) {
+      const res = await apiSetUserRole(serverAccountId, role);
+      if (!res.ok) { showToast({ title: 'Role Assignment Failed', message: res.error, type: 'error' }); return false; }
+    }
+    if (stepId === 's3' && serverAccountId) {
+      const res = await apiSetUserMfa(serverAccountId, enableMfa);
+      if (!res.ok) { showToast({ title: 'Credential Issue Failed', message: res.error, type: 'error' }); return false; }
+    }
+    return true;
+  };
+
+  const run = async () => {
+    if (apiEnabled) {
+      setBusy(true);
+      try {
+        const proceed = await runServer();
+        if (!proceed) return;
+      } finally {
+        setBusy(false);
+      }
+    }
     if (stepId === 's1') {
       if (!emailValid) { showToast({ title: 'Invalid Email', message: 'Enter a valid work email for the new login.', type: 'error' }); return; }
       if (password.trim().length < 8) { showToast({ title: 'Weak Password', message: 'The temporary password needs at least 8 characters.', type: 'error' }); return; }
@@ -132,6 +172,15 @@ export function OnboardStepModal({
                 <input value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} placeholder="first.last@ardhi.org.ug" />
                 {!emailValid && <p className="text-[10px] text-red-500 mt-1">Enter a valid email address.</p>}
               </div>
+              {apiEnabled ? (
+                <div>
+                  <label className={LABEL}>Role</label>
+                  <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={INPUT} disabled={Boolean(issued)}>
+                    {Object.entries(ROLE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                  <p className="text-[10px] text-slate-400 mt-1">The AIMS server generates the temporary password and emails it to the hire.</p>
+                </div>
+              ) : (
               <div>
                 <label className={LABEL}>Temporary password</label>
                 <div className="flex gap-2">
@@ -141,6 +190,20 @@ export function OnboardStepModal({
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">Share this once — the hire is asked to change it at first sign-in.</p>
               </div>
+              )}
+              {issued && (
+                <div className="rounded-lg border border-aims-green/30 bg-aims-green/5 p-3 space-y-1.5">
+                  <p className="text-xs font-bold text-slate-900">Account created — {issued.email}</p>
+                  <p className="text-[11px] text-slate-600">
+                    {issued.emailSent ? 'The sign-in details were emailed to the hire.' : 'The email could not be sent — give the hire this temporary password in person.'}
+                    {' '}It is shown only now and is not stored in AIMS.
+                  </p>
+                  <div className="flex gap-2">
+                    <code className="flex-1 text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono">{issued.password}</code>
+                    <button onClick={() => copy(issued.password)} className="px-3 py-2 border border-slate-200 rounded-lg text-[10px] font-bold text-aims-navy hover:bg-aims-navy/5 shrink-0">Copy</button>
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={LABEL}>Position</label>
@@ -191,7 +254,7 @@ export function OnboardStepModal({
               <div className="rounded-lg border border-slate-200 p-3 text-[11px] text-slate-600 space-y-1">
                 <p className="font-bold text-slate-900">Credentials delivered to</p>
                 <p className="font-mono text-[10px]">{onboardee.account?.loginEmail ?? '—'}</p>
-                <p>Temporary password: <span className="font-mono">{onboardee.account?.temporaryPassword ?? '—'}</span></p>
+                <p>Temporary password: <span className="font-mono">{onboardee.account?.temporaryPassword || (apiEnabled ? 'emailed by the server' : '—')}</span></p>
               </div>
             </>
           )}
@@ -215,9 +278,13 @@ export function OnboardStepModal({
 
         <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
           <button onClick={onClose} className="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-lg">Cancel</button>
-          <button onClick={run} disabled={blocked} className={cn('px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5', blocked ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-aims-green text-white hover:bg-aims-green/90')}>
-            <span className="material-symbols-outlined text-[15px]">{meta.icon}</span>{meta.cta}
+          {issued ? (
+            <button onClick={onClose} className="px-4 py-2 rounded-lg text-xs font-bold bg-aims-navy text-white hover:bg-aims-navy/90">Done</button>
+          ) : (
+          <button onClick={() => { run().catch(() => setBusy(false)); }} disabled={blocked || busy} className={cn('px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5', blocked || busy ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-aims-green text-white hover:bg-aims-green/90')}>
+            <span className={cn('material-symbols-outlined text-[15px]', busy && 'animate-spin')}>{busy ? 'progress_activity' : meta.icon}</span>{meta.cta}
           </button>
+          )}
         </div>
       </div>
     </div>

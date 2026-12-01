@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useNotifications } from '@/context/NotificationContext';
 import { runComplianceCheck } from '@/lib/complianceChecker';
 import type { EnrichGrantResponse, GrantEnrichmentData } from '@/lib/grantEnrichment';
+import { functionHeaders } from '@/lib/api';
 
 interface GrantEnrichmentPanelProps {
   /** Fired with the extracted grant data when the user clicks "Apply to Form" */
@@ -40,7 +41,7 @@ export function GrantEnrichmentPanel({ onApply, compact }: GrantEnrichmentPanelP
     try {
       const res = await fetch('/api/enrich-grant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: functionHeaders(),
         body: JSON.stringify({ url: trimmed }),
       });
       const data = (await res.json()) as EnrichGrantResponse;

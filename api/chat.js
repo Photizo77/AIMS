@@ -8,12 +8,18 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
+import { requireAimsUser, rateLimit } from './_auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method Not Allowed' });
     return;
   }
+
+  // Only signed-in AIMS staff may spend the AI provider keys.
+  const caller = await requireAimsUser(req, res);
+  if (!caller) return;
+  if (!rateLimit(res, `chat:${caller.id}`, 30, 60_000)) return;
 
   try {
     const { messages, model, systemPrompt } = req.body || {};

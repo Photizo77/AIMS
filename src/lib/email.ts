@@ -6,6 +6,7 @@
 // ============================================================
 
 import { personEmail, staffById } from '@/data/roster';
+import { functionHeaders } from '@/lib/api';
 
 export interface EmailPayload {
   to: string;
@@ -45,7 +46,7 @@ export async function sendEmail(payload: EmailPayload): Promise<SendResult> {
   try {
     const res = await fetch('/api/email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: functionHeaders(),
       body: JSON.stringify(payload),
       signal: controller.signal,
     });

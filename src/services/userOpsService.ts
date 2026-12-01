@@ -46,6 +46,8 @@ export interface OnboardAccount {
   credentialsSentAt?: string;
   mfaEnabled: boolean;
   apiKey?: string;
+  /** Backend user id when the account was created on the AIMS server */
+  serverUserId?: string;
 }
 export interface Onboardee {
   id: string; name: string; hired: string; steps: OnboardStep[];
@@ -324,7 +326,7 @@ function patchStep(
  */
 export function provisionOnboardAccount(
   id: string,
-  input: { loginEmail: string; temporaryPassword: string; position?: string; department?: string; role?: Role },
+  input: { loginEmail: string; temporaryPassword: string; position?: string; department?: string; role?: Role; serverUserId?: string },
   by: string,
 ): Onboardee | undefined {
   const ob = state.onboardees.find((o) => o.id === id);
@@ -339,6 +341,7 @@ export function provisionOnboardAccount(
     userRecordId,
     createdAt: new Date().toISOString(),
     mfaEnabled: false,
+    serverUserId: input.serverUserId ?? ob.account?.serverUserId,
   };
 
   const record: ManagedUser = existing

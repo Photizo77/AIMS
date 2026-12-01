@@ -1,7 +1,7 @@
 // src/components/sync/ServerSyncPanel.tsx
 // ============================================================
 // AIMS — Server sync settings (Settings → Data & Sync).
-// Per-domain toggles (default OFF), connection status, and explicit
+// Per-domain toggles (default ON — the server is the source of truth), connection status, and explicit
 // whole-dataset Backup to server / Restore from server buttons.
 // ============================================================
 import { useState } from 'react';
@@ -76,8 +76,9 @@ export function ServerSyncPanel() {
             Server Sync
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Sync selected modules to the AIMS server. Toggle a domain ON to push your changes and pull
-            the latest copy after sign-in. Conflicts are never overwritten silently.
+            Every module is saved to the AIMS server database and loaded from it on sign-in, so all
+            staff share the same data. Switching a module off keeps it in this browser only.
+            Conflicts are never overwritten silently.
           </p>
         </div>
         <span

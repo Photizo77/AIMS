@@ -17,6 +17,8 @@ import {
   STORAGE_KEYS,
   DATA_CHANGED_EVENT,
   loadJSON,
+  demoMode,
+  setDemoMode,
 } from '@/lib/storage';
 import { apiEnabled, apiRequest, getToken } from '@/lib/api';
 
@@ -60,7 +62,9 @@ export function storageKeyFor(name: string): string {
   return STORAGE_KEYS[name as keyof typeof STORAGE_KEYS] ?? name;
 }
 
-// ── Toggles (per-domain, default OFF) ──
+// ── Toggles (per-domain, default ON) ──
+// With a live backend the server database is the source of truth, so every
+// domain syncs unless someone explicitly switched it off (stored as false).
 interface Toggles { [name: string]: boolean | undefined; }
 
 function readToggles(): Toggles {
@@ -75,12 +79,12 @@ function writeToggles(t: Toggles): void {
 }
 
 export function isSyncEnabled(name: string): boolean {
-  return readToggles()[name] === true;
+  return readToggles()[name] !== false;
 }
 
 export function setSyncEnabled(name: string, on: boolean): void {
   const t = readToggles();
-  if (on) t[name] = true; else delete t[name];
+  if (on) delete t[name]; else t[name] = false;
   writeToggles(t);
 }
 
@@ -126,6 +130,19 @@ function writeLocal(name: string, records: unknown[]): void {
 
 const inFlight = new Set<string>();
 const debounce: Record<string, ReturnType<typeof setTimeout>> = {};
+const pending: Record<string, unknown[]> = {};
+
+// Pushes are held back until the initial pull for this page load finished.
+// Before that, local data may be an empty/default copy (fresh browser, after
+// a reset) and pushing it would overwrite the shared database.
+let syncReady = false;
+export function isSyncReady(): boolean { return syncReady; }
+
+// Domains whose server state is known this page load (pulled, confirmed
+// absent, or uploaded). Saves to any other domain are not pushed: if its
+// load failed (rate limit, outage) the local copy may be stale or empty and
+// must not replace the shared database.
+const verified = new Set<string>();
 
 // ── Push ──
 export interface PushOutcome {
@@ -188,12 +205,31 @@ export async function pushRecords(
   }
 }
 
-/** Debounced push triggered by saveJSON events. */
+/** Debounced push triggered by saveJSON events (ignored until the initial pull is done). */
 export function queuePush(name: string, records: unknown[]): void {
+  if (!syncReady || !verified.has(name)) return;
+  pending[name] = records;
   if (debounce[name]) clearTimeout(debounce[name]);
   debounce[name] = setTimeout(() => {
-    pushRecords(name, records).catch(() => { /* handled inside */ });
-  }, 1200);
+    delete debounce[name];
+    const recs = pending[name];
+    delete pending[name];
+    if (recs) pushRecords(name, recs).catch(() => { /* handled inside */ });
+  }, 800);
+}
+
+/** Push every queued save right now (tab hidden / closing). */
+export function flushPending(): void {
+  for (const name of Object.keys(pending)) {
+    if (debounce[name]) { clearTimeout(debounce[name]); delete debounce[name]; }
+    const recs = pending[name];
+    delete pending[name];
+    if (recs) pushRecords(name, recs).catch(() => { /* handled inside */ });
+  }
+}
+
+export function hasPendingPushes(): boolean {
+  return Object.keys(pending).length > 0 || inFlight.size > 0;
 }
 
 // ── Pull ──
@@ -209,10 +245,108 @@ export async function pullDomain(name: string): Promise<PullOutcome> {
   if (res.ok) {
     writeLocal(name, res.data.records);
     setMeta(name, { serverUpdatedAt: res.data.updatedAt, lastPulledAt: new Date().toISOString() });
+    verified.add(name);
     return { name, pulled: true };
   }
   // 404 = no server copy yet — nothing to pull (not an error)
   return { name, pulled: false, error: res.status === 404 ? undefined : res.error };
+}
+
+// ── Server-first startup sync ──
+export interface InitialSyncResult {
+  /** Domains whose local copy was replaced by the server copy */
+  changed: string[];
+  /** Domains first uploaded from this browser (server had no copy yet) */
+  uploaded: string[];
+  errors: string[];
+}
+
+/**
+ * Run once per page load for an API session. The server copy always wins:
+ *  - server has the collection  → replace the local copy if it differs
+ *  - server has none (404)      → upload this browser's records (one-time
+ *                                 migration of existing browser data)
+ *  - 403 (restricted, e.g. HR)  → drop any local copy this user shouldn't hold
+ * Pushes are enabled only after this finishes.
+ * @param extraNames raw storage keys to include (e.g. the user's own aims_attendance_<id>)
+ */
+export async function initialSync(extraNames: string[] = []): Promise<InitialSyncResult> {
+  const out: InitialSyncResult = { changed: [], uploaded: [], errors: [] };
+  if (!apiEnabled || !getToken()) { syncReady = true; return out; }
+
+  // A browser that previously loaded the sample dataset holds demo records.
+  // They must never reach the shared database: the server copy replaces them
+  // where one exists, and domains with no server copy are cleared locally.
+  const hadDemo = demoMode();
+  if (hadDemo) setDemoMode(false);
+
+  const names = [...SYNCABLE_NAMES.filter((n) => isSyncEnabled(n)), ...extraNames];
+  await Promise.all(names.map(async (name) => {
+    const key = storageKeyFor(name);
+    const res = await apiRequest<{ name: string; records: unknown[]; updatedAt: string }>(
+      `/collections/${encodeURIComponent(key)}`,
+      { auth: true }
+    );
+    if (res.ok) {
+      const server = Array.isArray(res.data.records) ? res.data.records : [];
+      const local = localRecords(name);
+      if (JSON.stringify(local ?? []) !== JSON.stringify(server)) {
+        writeLocal(name, server);
+        out.changed.push(name);
+      }
+      setMeta(name, { serverUpdatedAt: res.data.updatedAt, lastPulledAt: new Date().toISOString() });
+      verified.add(name);
+      return;
+    }
+    if (res.status === 404) {
+      verified.add(name);
+      const local = localRecords(name);
+      if (hadDemo) {
+        if (local !== null) {
+          try { localStorage.removeItem(key); } catch { /* ignore */ }
+          out.changed.push(name);
+        }
+        return;
+      }
+      if (local && local.length > 0) {
+        const pushed = await pushRecords(name, local);
+        if (pushed.ok) out.uploaded.push(name);
+        else out.errors.push(`${name}: ${pushed.error ?? 'upload failed'}`);
+      }
+      return;
+    }
+    if (res.status === 403) {
+      if (localRecords(name) !== null) {
+        try { localStorage.removeItem(key); } catch { /* ignore */ }
+        out.changed.push(name);
+      }
+      return;
+    }
+    out.errors.push(`${name}: ${res.error}`);
+  }));
+
+  syncReady = true;
+  return out;
+}
+
+/**
+ * Cheap check for colleagues' edits: compares the server's collection list
+ * timestamps with what this browser last saw. Returns names with newer data.
+ */
+export async function checkRemoteUpdates(extraNames: string[] = []): Promise<string[]> {
+  if (!apiEnabled || !getToken() || !syncReady) return [];
+  const res = await apiRequest<{ collections: { name: string; updated_at: string }[] }>('/collections', { auth: true });
+  if (!res.ok) return [];
+  const tracked = new Map<string, string>();
+  for (const n of [...SYNCABLE_NAMES.filter((x) => isSyncEnabled(x)), ...extraNames]) tracked.set(storageKeyFor(n), n);
+  const newer: string[] = [];
+  for (const row of res.data.collections ?? []) {
+    const name = tracked.get(row.name);
+    if (!name) continue;
+    const seen = metaFor(name).serverUpdatedAt;
+    if (!seen || new Date(row.updated_at).getTime() > new Date(seen).getTime()) newer.push(name);
+  }
+  return newer;
 }
 
 /**

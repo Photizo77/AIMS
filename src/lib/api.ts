@@ -31,6 +31,14 @@ export function getToken(): string | null {
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
 }
 
+/** Headers for same-origin /api/* functions (chat, email, enrich-grant) — they require the AIMS token. */
+export function functionHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 export function setToken(token: string | null): void {
   try { if (token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
 }
@@ -115,4 +123,26 @@ export async function apiMe(): Promise<ApiResult<ApiUser>> {
   const res = await apiRequest<{ user: ApiUser }>('/auth/me', { auth: true });
   if (res.ok) return { ok: true, status: res.status, data: res.data.user };
   return res;
+}
+
+// ── HR onboarding: real account provisioning (admin routes) ──
+export interface ProvisionResult {
+  user: ApiUser;
+  credentials: { loginEmail: string; temporaryPassword: string; role: Role; mfaMethod: string };
+  emailSent: boolean;
+}
+
+/** Create a real backend account for a new hire; the server generates and emails the temporary password. */
+export function apiProvisionUser(input: {
+  email: string; name: string; role: Role; department?: string; phone?: string;
+}): Promise<ApiResult<ProvisionResult>> {
+  return apiRequest<ProvisionResult>('/admin/users', { method: 'POST', auth: true, body: input });
+}
+
+export function apiSetUserRole(id: string, role: Role): Promise<ApiResult<{ user: ApiUser }>> {
+  return apiRequest<{ user: ApiUser }>(`/admin/users/${encodeURIComponent(id)}/role`, { method: 'PATCH', auth: true, body: { role } });
+}
+
+export function apiSetUserMfa(id: string, enabled: boolean): Promise<ApiResult<unknown>> {
+  return apiRequest(`/admin/users/${encodeURIComponent(id)}/mfa`, { method: 'PATCH', auth: true, body: { enabled, method: 'email' } });
 }

@@ -17,6 +17,7 @@ import { innovationService } from '@/services/innovationService';
 import { financeService } from '@/services/financeService';
 import { LIVE_OPPORTUNITIES } from '@/data/grantTracker';
 import { ORG_KNOWLEDGE } from '@/data/orgKnowledge';
+import { functionHeaders } from '@/lib/api';
 
 export type AiSeverity = 'info' | 'success' | 'warning' | 'critical';
 
@@ -39,7 +40,7 @@ export async function aiGenerate(prompt: string, system: string): Promise<string
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: functionHeaders(),
       body: JSON.stringify({ messages: [{ role: 'user', content: prompt }], model: 'deepseek-chat', systemPrompt: system }),
     });
     if (!res.ok) return null;

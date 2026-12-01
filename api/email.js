@@ -8,6 +8,7 @@
 
 import net from 'node:net';
 import tls from 'node:tls';
+import { requireAimsUser, rateLimit } from './_auth.js';
 
 function readResponse(socket) {
   return new Promise((resolve, reject) => {
@@ -96,10 +97,25 @@ export default async function handler(req, res) {
     res.status(405).json({ ok: false, error: 'Method Not Allowed' });
     return;
   }
+  // Only signed-in AIMS staff may send through the ARDHI mailbox.
+  const caller = await requireAimsUser(req, res);
+  if (!caller) return;
+  if (!rateLimit(res, `email:${caller.id}`, 20, 60_000)) return;
+
   try {
     const { to, subject, body, replyTo } = req.body || {};
     if (!to || !subject) {
       res.status(400).json({ ok: false, error: 'Missing to or subject' });
+      return;
+    }
+    const recipients = String(to).split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+    const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+    if (recipients.length === 0 || recipients.length > 10 || !recipients.every((r) => EMAIL_RE.test(r))) {
+      res.status(400).json({ ok: false, error: 'Give 1–10 valid recipient addresses' });
+      return;
+    }
+    if (String(subject).length > 200 || String(body || '').length > 50_000 || /[\r\n]/.test(String(subject))) {
+      res.status(400).json({ ok: false, error: 'Subject or body is too long or malformed' });
       return;
     }
 

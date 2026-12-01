@@ -106,8 +106,17 @@ function onboardedAccountFor(email: string, password: string): User | null {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [authMode, setAuthMode] = useState<'api' | 'local'>('local');
+  // Restore the cached backend session synchronously so the first render
+  // already has the user — otherwise route guards redirect to /login on every
+  // page reload (including the reload that applies freshly pulled server data).
+  const [user, setUser] = useState<User | null>(() => {
+    if (!apiEnabled || !getToken()) return null;
+    const cached = getCachedUser();
+    return cached ? toUser(cached) : null;
+  });
+  const [authMode, setAuthMode] = useState<'api' | 'local'>(() =>
+    apiEnabled && getToken() && getCachedUser() ? 'api' : 'local'
+  );
 
   // Restore a backend session on app load (token present → /auth/me).
   // Offline: keep the cached user so the app still works; rejected token:
@@ -130,8 +139,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(toUser(res.data));
         setCachedUser(res.data);
         setAuthMode('api');
-      } else if (res.status !== 0) {
-        // Server reachable but the token is invalid/expired
+      } else if (res.status === 401 || res.status === 403) {
+        // Server says the token is invalid/expired. (Rate limits, 5xx and
+        // network errors keep the cached session instead of signing out.)
         setToken(null);
         setCachedUser(null);
         setUser(null);
@@ -162,10 +172,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Server responded: invalid credentials or server error — no fallback.
         return { user: null, error: res.error || 'Invalid email or password', mode: 'api' };
       }
-      // status 0 = server unreachable → fall through to persona demo login
+      // Server unreachable. With a live backend configured we NEVER fall back
+      // to the persona/onboarding logins below — those accept any password, so
+      // an outage (or a blocked request) would otherwise let anyone in.
+      return {
+        user: null,
+        error: 'Cannot reach the AIMS server. Check your connection and try again.',
+        mode: 'api',
+      };
     }
 
-    // 2) Persona fallback (demo/offline): roster email, any password
+    // ── Demo mode only (no VITE_API_URL configured) ──
+    // 2) Persona fallback: roster email, any password
     const persona = personaFor(email);
     if (persona) {
       setUser(persona);

@@ -18,6 +18,7 @@ import {
   QUICK_PROMPTS,
   type ChatMessage,
 } from '@/lib/knowledgeRetrieval';
+import { functionHeaders } from '@/lib/api';
 
 /** Providers supported by the Netlify /api/chat function (keys set in Netlify env vars) */
 export const ASSISTANT_MODELS: { id: string; label: string; hint: string }[] = [
@@ -95,7 +96,7 @@ async function callAiChat(history: ChatMessage[], userText: string, model: strin
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: functionHeaders(),
       body: JSON.stringify({ messages: history, model, systemPrompt }),
       signal: controller.signal,
     });
