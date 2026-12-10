@@ -9,22 +9,23 @@ This document describes how updates to AIMS are automated and delivered.
 | Branch | Purpose | What happens on push |
 |---|---|---|
 | `dev` | Integration / **testing environment**. Every change lands here first. | `CI - Build & Verify` runs; Vercel publishes a **Preview** deployment with its own URL (test it, share it, break it) |
-| `main` | **Production**. Only updated by merging `dev` into it. | `CI - Build & Verify` runs, then `Deploy to Vercel (Production)` promotes the build to the production domain |
+| `main-production` | **Production**. Only updated by merging `dev` into it. | `CI - Build & Verify` runs, then `Deploy to Vercel (Production)` promotes the build to the production domain |
+| `main` | Not a deployment branch any more. Pushes only build a Preview. | `CI - Build & Verify` runs |
 
 Day-to-day flow:
 
 ```bash
 git switch dev
 # ...make changes...
-git commit -am "feat: ..." && git push          # CI + Vercel preview (test here)
+git commit -am "feat: ..." && git push          # CI + Vercel preview (staging — test here)
 
-git switch main
+git switch main-production
 git merge --no-ff dev                            # bring the tested work across
 git push                                          # CI + production deploy
 ```
 
-Vercel's *Production Branch* must be `main` (**Vercel → Project → Settings →
-Git → Production Branch**). Preview URLs for `dev` are listed under
+Vercel's *Production Branch* must be `main-production` (**Vercel → Project →
+Settings → Git → Production Branch**). Preview URLs for `dev` are listed under
 **Deployments** in the Vercel dashboard (and on the pull request).
 
 ---
@@ -32,9 +33,9 @@ Git → Production Branch**). Preview URLs for `dev` are listed under
 ## 1. Vercel Native Git Integration (zero-config, already active)
 
 The project is imported into Vercel from the GitHub repository
-(`Photizo77/AIMS`, production branch `main`, framework **Vite**, root `./`).
+(`Photizo77/AIMS`, production branch `main-production`, framework **Vite**, root `./`).
 
-- Every **push to `main`** automatically triggers a Vercel production build
+- Every **push to `main-production`** automatically triggers a Vercel production build
   and deployment — no workflow required.
 - Every **push to `dev`** (or any other branch) produces a **Preview**
   deployment at a unique URL — that is the testing environment.
@@ -62,8 +63,8 @@ Two workflows live in `.github/workflows/`:
 
 | Workflow | Triggers | Purpose |
 |---|---|---|
-| `ci.yml` | Push to `main`; pull requests to `main` | `npm ci` + `npm run build` — verifies every update compiles and bundles before it can ship |
-| `deploy.yml` | Push to `main`; manual dispatch | Builds the artifact in CI and promotes it to **production** with the official Vercel CLI |
+| `ci.yml` | Push to `dev`, `main` or `main-production`; pull requests to them | `npm ci` + `npm run build` — verifies every update compiles and bundles before it can ship |
+| `deploy.yml` | Push to `main-production`; manual dispatch | Builds the artifact in CI and promotes it to **production** with the official Vercel CLI |
 
 ### How `deploy.yml` behaves
 
@@ -73,7 +74,7 @@ Two workflows live in `.github/workflows/`:
   (`production-deploy`) prevents two production deploys from racing.
 - **Without** them the job does not fail — it writes a "deploy skipped" notice
   to the run summary and exits green, because Vercel's native Git integration is
-  already publishing every push to `main`. So a fresh clone never shows a red
+  already publishing every push to `main-production`. So a fresh clone never shows a red
   pipeline just for missing credentials.
 
 ### One-time setup for `deploy.yml`
