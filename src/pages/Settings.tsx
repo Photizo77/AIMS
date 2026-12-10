@@ -11,7 +11,7 @@ import { financeService } from '@/services/financeService';
 import { getAllRequisitions } from '@/services/requisitionService';
 import { STAFF_ROSTER } from '@/data/roster';
 import { userOpsGet } from '@/services/userOpsService';
-import { loadDemoDataset } from '@/services/demoData';
+import { apiEnabled } from '@/lib/api';
 import { PageHero } from '@/components/ui/PageHero';
 
 export function Settings() {
@@ -217,15 +217,16 @@ export function Settings() {
         {/* Flash the system — factory reset */}
         <div className="mt-6 pt-5 border-t-2 border-red-100">
           <h3 className="text-sm font-extrabold text-red-600 flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px]">restart_alt</span>Flash System (Factory Reset)</h3>
-          <p className="text-xs text-slate-500 mt-1 mb-3">AIMS starts <strong>clean</strong> — no dummy records. Use the buttons below: flash wipes every record in this browser and restarts empty; load the demo dataset only when you want to preview features.</p>
+          <p className="text-xs text-slate-500 mt-1 mb-3">AIMS starts <strong>clean</strong> — no dummy records. Use the buttons below: {apiEnabled
+            ? <>flash clears the copy cached in <strong>this browser</strong> and signs you out — the shared server database is not touched, and your data loads again on the next sign-in.</>
+            : <>flash wipes every record in this browser and restarts empty; there is no demo dataset to load any more — every record is real.</>}</p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setShowFlash(true)} className="px-4 py-2 bg-red-500 text-white text-xs font-bold rounded-lg hover:bg-red-600 flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[15px]">bolt</span>Flash / Reset to Clean
             </button>
-            <button onClick={() => { loadDemoDataset(); showToast({ title: 'Demo Dataset Loaded', message: 'Sample records added to modules so you can preview features.', type: 'info' }); }} className="px-4 py-2 bg-aims-green text-white text-xs font-bold rounded-lg hover:bg-aims-green/90 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[15px]">science</span>Load Demo Dataset
-            </button>
           </div>
+          {/* The demo-dataset loader was removed: it re-injected demo staff who are
+              no longer system users. Real records only from here on. */}
         </div>
       </div>
 

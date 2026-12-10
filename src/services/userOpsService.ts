@@ -46,6 +46,8 @@ export interface OnboardAccount {
   credentialsSentAt?: string;
   mfaEnabled: boolean;
   apiKey?: string;
+  /** Backend user id when the account was created on the AIMS server */
+  serverUserId?: string;
 }
 export interface Onboardee {
   id: string; name: string; hired: string; steps: OnboardStep[];
@@ -87,16 +89,8 @@ function seedUsers(): ManagedUser[] {
 }
 
 function seedOnboardees(): Onboardee[] {
-  return [
-    { id: 'ob1', name: 'Pius Odong', hired: 'Aug 20, 2026', steps: [
-      { id: 's1', label: 'Provision Account', done: true, detail: 'pius.odong@ardhi.org · temp password set' },
-      { id: 's2', label: 'Assign Role', done: true, detail: 'Innovator' },
-      { id: 's3', label: 'Issue Credentials (2FA)', done: true, detail: 'MFA enabled · API key generated' },
-      { id: 's4', label: 'Asset Issuance', done: false, detail: 'Laptop, phone, access card → Inventory' },
-    ] },
-    { id: 'ob2', name: 'Florence Adong', hired: 'Aug 25, 2026', steps: ONBOARD_STEP_TEMPLATE.map((s) => ({ ...s, done: s.id === 's1', detail: s.id === 's1' ? 'florence.adong@ardhi.org' : undefined })) },
-    { id: 'ob3', name: 'David Okello', hired: 'Aug 28, 2026', steps: ONBOARD_STEP_TEMPLATE.map((s) => ({ ...s, done: false })) },
-  ];
+  // Fresh start: no hires are seeded — the pipeline fills as people are onboarded.
+  return [];
 }
 
 function seedAudit(): AuditEntry[] {
@@ -324,7 +318,7 @@ function patchStep(
  */
 export function provisionOnboardAccount(
   id: string,
-  input: { loginEmail: string; temporaryPassword: string; position?: string; department?: string; role?: Role },
+  input: { loginEmail: string; temporaryPassword: string; position?: string; department?: string; role?: Role; serverUserId?: string },
   by: string,
 ): Onboardee | undefined {
   const ob = state.onboardees.find((o) => o.id === id);
@@ -339,6 +333,7 @@ export function provisionOnboardAccount(
     userRecordId,
     createdAt: new Date().toISOString(),
     mfaEnabled: false,
+    serverUserId: input.serverUserId ?? ob.account?.serverUserId,
   };
 
   const record: ManagedUser = existing

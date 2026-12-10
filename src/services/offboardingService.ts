@@ -37,7 +37,7 @@ function seedState(): OffboardState {
   return {
     cases: [
       {
-        id: 'of1', name: 'Okello Komakech', role: 'System Administrator', dept: 'IT', exitDate: 'Sep 30, 2026',
+        id: 'of1', name: 'Company Administrator', role: 'System Administrator', dept: 'IT', exitDate: 'Sep 30, 2026',
         steps: s, createdAt: '2026-08-20', reminders: 0,
       },
     ],

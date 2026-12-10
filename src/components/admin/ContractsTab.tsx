@@ -7,7 +7,7 @@ import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import type { Contract } from '@/types';
 
 const MOCK_CONTRACTS: Contract[] = [
-  { id: 'con-1', employeeId: 'user-emp-001', employeeName: 'Lucy Wanjiku', type: 'permanent', startDate: '2025-06-15', salary: 45000, status: 'active', createdAt: '2025-06-15', updatedAt: '2025-06-15' },
+  { id: 'con-1', employeeId: 'user-emp-001', employeeName: 'Company Administrator', type: 'permanent', startDate: '2025-06-15', salary: 45000, status: 'active', createdAt: '2025-06-15', updatedAt: '2025-06-15' },
   { id: 'con-2', employeeId: 'user-grant-001', employeeName: 'Fatima Hassan', type: 'contract', startDate: '2025-04-20', endDate: '2026-10-20', salary: 50000, status: 'active', createdAt: '2025-04-20', updatedAt: '2025-04-20' },
   { id: 'con-3', employeeId: 'user-innov-001', employeeName: 'Kevin Njoroge', type: 'permanent', startDate: '2025-05-05', salary: 60000, status: 'active', createdAt: '2025-05-05', updatedAt: '2025-05-05' },
   { id: 'con-4', employeeId: 'user-emp-004', employeeName: 'John Mutua', type: 'intern', startDate: '2026-01-10', endDate: '2026-07-10', salary: 20000, status: 'expired', createdAt: '2026-01-10', updatedAt: '2026-07-10' },

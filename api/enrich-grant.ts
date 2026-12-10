@@ -14,6 +14,8 @@
 
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
+// @ts-ignore — plain-JS helper shared by the Vercel functions
+import { requireAimsUser, rateLimit } from './_auth.js';
 
 const MAX_TEXT_CHARS = 120000;
 const FETCH_TIMEOUT_MS = 45000;
@@ -44,7 +46,7 @@ ${SCHEMA_HINT}`;
 function corsHeaders(): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
   };
 }
@@ -187,6 +189,11 @@ export default async function handler(req: unknown, res: unknown) {
     response.status(405).json({ ok: false, error: 'Method Not Allowed — send a POST with a JSON body { "url": "https://…" }.' });
     return;
   }
+
+  // Only signed-in AIMS staff may use the AI extraction (it spends provider keys).
+  const caller = await requireAimsUser(req, res);
+  if (!caller) return;
+  if (!rateLimit(res, `enrich:${caller.id}`, 10, 60_000)) return;
 
   try {
     const body = (request.body ?? {}) as { url?: unknown };

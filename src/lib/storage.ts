@@ -295,7 +295,7 @@ export function toCSV(rows: Record<string, unknown>[], columns?: string[]): stri
 // Administrator (Maya Namutebi). Sign-in tokens are preserved so nobody is
 // logged out mid-session. Bumping FRESH_START_VERSION re-runs the wipe.
 // ═══════════════════════════════════════════════════════════
-export const FRESH_START_VERSION = '2026-11-fresh-start-1';
+export const FRESH_START_VERSION = '2026-11-fresh-start-2';
 const FRESH_START_KEY = 'aims_fresh_start_version';
 
 /** Session keys that must survive the clean slate (auth token + cached user) */

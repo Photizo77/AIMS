@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { roleLanding } from '@/config/navigation';
 import { cn } from '@/lib/utils';
+import { apiEnabled } from '@/lib/api';
 
 const REMEMBER_KEY = 'aims_remember_email';
 
@@ -26,7 +27,7 @@ type Phase = 'idle' | 'authenticating' | 'granted';
 
 export function LoginMFA() {
   const navigate = useNavigate();
-  const { login, authMode } = useAuth();
+  const { login } = useAuth();
   const { showToast } = useNotifications();
 
   const rememberedEmail = (() => {
@@ -42,7 +43,6 @@ export function LoginMFA() {
   const emailRef = useRef<HTMLInputElement>(null);
 
   const busy = phase !== 'idle';
-  const serverLinked = authMode === 'api';
 
   useEffect(() => {
     emailRef.current?.focus();
@@ -231,7 +231,7 @@ export function LoginMFA() {
                         value={password}
                         disabled={busy}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder={serverLinked ? 'Ardhi@2026' : 'Enter your password'}
+                        placeholder="Enter your password"
                         className="w-full h-12 px-4 pr-11 rounded-xl bg-login-surface-low text-login-on-surface text-[14px] leading-5 tracking-wider shadow-inner focus:outline-none focus:ring-2 focus:ring-login-primary focus:bg-login-surface-lowest transition-all disabled:opacity-60"
                       />
                       <button
@@ -275,16 +275,18 @@ export function LoginMFA() {
                   </button>
                 </form>
 
-                {/* Sign-in reference — the system starts with the administrator account */}
+                {/* Sign-in reference — demo mode only. With a live backend no account
+                    or password is advertised on the sign-in screen. */}
+                {!apiEnabled && (
                 <div className="mt-6 rounded-xl border border-login-outline-variant/60 bg-login-surface-low px-4 py-3">
                   <p className="text-[11px] leading-4 tracking-[0.06em] font-bold uppercase text-login-secondary mb-2">
-                    Administrator access{serverLinked ? ' · password Ardhi@2026' : ''}
+                    Administrator access
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setEmail('admin@aims.org');
-                      setPassword(serverLinked ? 'Ardhi@2026' : '');
+                      setPassword('');
                       setError('');
                       setRemember(true);
                       emailRef.current?.focus();
@@ -301,6 +303,7 @@ export function LoginMFA() {
                     Employees sign in with the credentials issued to them in the onboarding pipeline.
                   </p>
                 </div>
+                )}
               </div>
 
               {/* Security note */}

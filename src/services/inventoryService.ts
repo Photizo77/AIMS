@@ -57,9 +57,9 @@ interface InventoryState {
 function seedState(): InventoryState {
   return {
     assets: [
-      { id: 'a1', tag: 'LAP001', name: 'MacBook Pro 14"', category: 'IT Hardware', custodian: 'Sarah Aciro', condition: 'Excellent', value: 'UGX 3.2M', acquired: 'Aug 2025', vendor: 'Apple', status: 'active' },
-      { id: 'a2', tag: 'PHN002', name: 'iPhone 13', category: 'Mobile Device', custodian: 'Florence Adong', condition: 'Good', value: 'UGX 1.8M', acquired: 'Aug 2025', vendor: 'Apple', status: 'active' },
-      { id: 'a3', tag: 'FUR001', name: 'Desk Chair (Ergonomic)', category: 'Furniture', custodian: 'Grace Nakamya', condition: 'Fair', value: 'UGX 450K', acquired: 'Mar 2025', vendor: 'FurnitureCare', status: 'active' },
+      { id: 'a1', tag: 'LAP001', name: 'MacBook Pro 14"', category: 'IT Hardware', custodian: 'Company Administrator', condition: 'Excellent', value: 'UGX 3.2M', acquired: 'Aug 2025', vendor: 'Apple', status: 'active' },
+      { id: 'a2', tag: 'PHN002', name: 'iPhone 13', category: 'Mobile Device', custodian: 'Company Administrator', condition: 'Good', value: 'UGX 1.8M', acquired: 'Aug 2025', vendor: 'Apple', status: 'active' },
+      { id: 'a3', tag: 'FUR001', name: 'Desk Chair (Ergonomic)', category: 'Furniture', custodian: 'Company Administrator', condition: 'Fair', value: 'UGX 450K', acquired: 'Mar 2025', vendor: 'FurnitureCare', status: 'active' },
       { id: 'a4', tag: 'PRT001', name: 'Canon i7 Printer', category: 'Equipment', custodian: 'Warehouse (shared)', condition: 'Good', value: 'UGX 2.1M', acquired: 'Jun 2024', vendor: 'PrintSupply', status: 'active' },
       { id: 'a5', tag: 'LAP002', name: 'MacBook Pro 14"', category: 'IT Hardware', custodian: 'Available', condition: 'Good', value: 'UGX 3.2M', acquired: 'Aug 2025', vendor: 'Apple', status: 'active' },
     ],
@@ -76,8 +76,8 @@ function seedState(): InventoryState {
       { id: 'r2', item: 'USB Dongles', current: 3, qty: 12, unitCost: 'UGX 25K', est: 'UGX 300K', status: 'ED Pending', vendors: [{ name: 'Vendor A', unit: 'UGX 24K', lead: '2 days' }] },
     ],
     assignments: [
-      { id: 'as1', person: 'Pius Odong (New Hire)', due: 'Aug 20, 2026', items: ['Laptop (IT Equipment)', 'Phone (Mobile Device)', 'Access Card', 'Desk & Chair'], done: 2, total: 4, status: 'In Progress' },
-      { id: 'as2', person: 'Okello Komakech (Exit Sep 30)', due: 'Sep 30, 2026', items: ['Laptop LAP001', 'Phone PHN002', 'Access Card ARDI-12345', 'Desk & Chair'], done: 0, total: 4, status: 'Awaiting Return' },
+      { id: 'as1', person: 'Company Administrator (New Hire)', due: 'Aug 20, 2026', items: ['Laptop (IT Equipment)', 'Phone (Mobile Device)', 'Access Card', 'Desk & Chair'], done: 2, total: 4, status: 'In Progress' },
+      { id: 'as2', person: 'Company Administrator (Exit Sep 30)', due: 'Sep 30, 2026', items: ['Laptop LAP001', 'Phone PHN002', 'Access Card ARDI-12345', 'Desk & Chair'], done: 0, total: 4, status: 'Awaiting Return' },
     ],
     maintenance: [
       { id: 'm1', asset: 'Desk Chair (FUR001)', assetId: 'a3', date: 'Sep 15, 2026', type: 'Service', detail: 'Cushion replacement', cost: 'UGX 45K', provider: 'FurnitureCare Co.', daysDown: 2, wo: 'WO-2026-089' },
@@ -85,13 +85,13 @@ function seedState(): InventoryState {
     ],
     stockTakes: [
       {
-        id: 'st1', date: '2026-08-30', conductedBy: 'Grace Aceng & Isaac Tumusiime', accuracyPct: 98,
+        id: 'st1', date: '2026-08-30', conductedBy: 'Company Administrator & Company Administrator', accuracyPct: 98,
         rows: [
           { id: 'st1-1', item: 'Printer Paper A4', expected: 35, found: 32, delta: -3, status: 'Discrepancy' },
           { id: 'st1-2', item: 'USB Cables (Micro)', expected: 30, found: 28, delta: -2, status: 'Discrepancy' },
           { id: 'st1-3', item: 'Toner Cartridges (Canon)', expected: 8, found: 8, delta: 0, status: 'Reconciled' },
         ],
-        auditors: ['Grace Aceng', 'Isaac Tumusiime'],
+        auditors: ['Company Administrator', 'Company Administrator'],
       },
     ],
   };

@@ -41,7 +41,7 @@ const SEED: CdFlag[] = [
     recordLabel: 'General Program Review — Expansion into Northern Zone',
     sourceModule: 'grants',
     note: 'Please review strategy alignment with new donor opportunities before proceeding.',
-    raisedBy: 'Nassir Mwanje (CD)',
+    raisedBy: 'Company Administrator (CD)',
     raisedAt: new Date(Date.now() - 3600000).toISOString(),
     priority: 'critical',
     status: 'open',

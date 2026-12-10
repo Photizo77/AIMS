@@ -41,7 +41,7 @@ const MODULE_ACCESS: Record<string, Role[]> = {
   inventory: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN'],
   calendar: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
   reports: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE'],
-  crm: ['CD', 'ED', 'COMPANY_ADMIN'],
+  crm: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN'],
   analytics: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
   rbac: ['SYS_ADMIN'],
   settings: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
@@ -50,10 +50,17 @@ const MODULE_ACCESS: Record<string, Role[]> = {
 /** Union of all module keys used for route protection */
 export type ModuleKey = keyof typeof MODULE_ACCESS;
 
+/** Every module key in the system (used by the System Administrator sweep) */
+export const ALL_MODULES: string[] = Object.keys(MODULE_ACCESS);
+
 /**
- * Check if a role has access to a specific module
+ * Check if a role has access to a specific module.
+ * The System Administrator is the technical owner of the platform and has
+ * access to EVERY part of the system — including modules that are otherwise
+ * restricted to specific business roles.
  */
 export function hasModuleAccess(role: Role, module: string): boolean {
+  if (role === 'SYS_ADMIN') return true;
   const allowedRoles = MODULE_ACCESS[module];
   if (!allowedRoles) return false;
   return allowedRoles.includes(role);

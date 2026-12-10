@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils';
 import type { ExpenseRecord } from '@/types';
 
 const MOCK_EXPENSES: ExpenseRecord[] = [
-  { id: 'ex1', date: '2026-08-05', category: 'Travel', description: 'Field visit to Karamoja - transport & accommodation', amount: 2500000, department: 'Research', status: 'approved', approvedBy: 'Amos Ojok' },
+  { id: 'ex1', date: '2026-08-05', category: 'Travel', description: 'Field visit to Karamoja - transport & accommodation', amount: 2500000, department: 'Research', status: 'approved', approvedBy: 'Company Administrator' },
   { id: 'ex2', date: '2026-08-04', category: 'Equipment', description: 'Laptop for new grant writer', amount: 3200000, department: 'Grants', status: 'pending' },
-  { id: 'ex3', date: '2026-08-03', category: 'Office Supplies', description: 'Printer toner and paper restock', amount: 450000, department: 'Administration', status: 'approved', approvedBy: 'Amos Ojok' },
+  { id: 'ex3', date: '2026-08-03', category: 'Office Supplies', description: 'Printer toner and paper restock', amount: 450000, department: 'Administration', status: 'approved', approvedBy: 'Company Administrator' },
   { id: 'ex4', date: '2026-08-02', category: 'Training', description: 'AI tools workshop registration (3 staff)', amount: 1800000, department: 'Innovation', status: 'flagged' },
-  { id: 'ex5', date: '2026-08-01', category: 'Utilities', description: 'Office internet and electricity - August', amount: 850000, department: 'Administration', status: 'approved', approvedBy: 'Amos Ojok' },
+  { id: 'ex5', date: '2026-08-01', category: 'Utilities', description: 'Office internet and electricity - August', amount: 850000, department: 'Administration', status: 'approved', approvedBy: 'Company Administrator' },
 ];
 
 const STATUS_STYLES: Record<string, string> = { approved: 'bg-green-100 text-green-700', pending: 'bg-yellow-100 text-yellow-700', flagged: 'bg-red-100 text-red-700' };

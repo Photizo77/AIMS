@@ -73,13 +73,13 @@ function seedState(): AttState {
   });
 
   const violations: Violation[] = [
-    { id: 'v1', staffId: 'u-isaac', name: 'Isaac Tumusiime', ts: `${displayDate(0)}, 09:30 AM`, distance: '2km away', attempted: 'GPS 1.2456°S, 36.7891°E', note: 'Attempted physical check-in outside geofence', resolved: false, recurring: true },
-    { id: 'v2', staffId: 'u-florence', name: 'Florence Adong', ts: `${displayDate(1)}, 08:55 AM`, distance: '5km away', attempted: 'GPS 1.3012°S, 36.8123°E', note: 'Attempted physical check-in outside geofence', resolved: false },
+    { id: 'v1', staffId: 'u-isaac', name: 'Company Administrator', ts: `${displayDate(0)}, 09:30 AM`, distance: '2km away', attempted: 'GPS 1.2456°S, 36.7891°E', note: 'Attempted physical check-in outside geofence', resolved: false, recurring: true },
+    { id: 'v2', staffId: 'u-florence', name: 'Company Administrator', ts: `${displayDate(1)}, 08:55 AM`, distance: '5km away', attempted: 'GPS 1.3012°S, 36.8123°E', note: 'Attempted physical check-in outside geofence', resolved: false },
   ];
 
   const anomalies: Anomaly[] = [
-    { id: 'an1', name: 'Isaac Tumusiime', detail: 'Recurring lateness — 8 times this month', severity: 'high', resolved: false },
-    { id: 'an2', name: 'Florence Adong', detail: 'Remote check-ins 40% of month (role is office-based)', severity: 'medium', resolved: false },
+    { id: 'an1', name: 'Company Administrator', detail: 'Recurring lateness — 8 times this month', severity: 'high', resolved: false },
+    { id: 'an2', name: 'Company Administrator', detail: 'Remote check-ins 40% of month (role is office-based)', severity: 'medium', resolved: false },
     { id: 'an3', name: 'Finance department', detail: 'Late arrivals up 60% week-on-week', severity: 'high', resolved: false },
   ];
 

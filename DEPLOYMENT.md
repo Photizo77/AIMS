@@ -1,17 +1,43 @@
 # AIMS — Deployment & CI/CD
 
-This document describes how updates to AIMS are automated and delivered to
-production. Two complementary mechanisms are in place.
+This document describes how updates to AIMS are automated and delivered.
+
+---
+
+## 0. Branch model — dev → production
+
+| Branch | Purpose | What happens on push |
+|---|---|---|
+| `dev` | Integration / **testing environment**. Every change lands here first. | `CI - Build & Verify` runs; Vercel publishes a **Preview** deployment with its own URL (test it, share it, break it) |
+| `main` | **Production**. Only updated by merging `dev` into it. | `CI - Build & Verify` runs, then `Deploy to Vercel (Production)` promotes the build to the production domain |
+
+Day-to-day flow:
+
+```bash
+git switch dev
+# ...make changes...
+git commit -am "feat: ..." && git push          # CI + Vercel preview (test here)
+
+git switch main
+git merge --no-ff dev                            # bring the tested work across
+git push                                          # CI + production deploy
+```
+
+Vercel's *Production Branch* must be `main` (**Vercel → Project → Settings →
+Git → Production Branch**). Preview URLs for `dev` are listed under
+**Deployments** in the Vercel dashboard (and on the pull request).
 
 ---
 
 ## 1. Vercel Native Git Integration (zero-config, already active)
 
 The project is imported into Vercel from the GitHub repository
-(`Photizo77/AIMS`, branch `main`, framework **Vite**, root directory `./`).
+(`Photizo77/AIMS`, production branch `main`, framework **Vite**, root `./`).
 
 - Every **push to `main`** automatically triggers a Vercel production build
   and deployment — no workflow required.
+- Every **push to `dev`** (or any other branch) produces a **Preview**
+  deployment at a unique URL — that is the testing environment.
 - Environment variables (SMTP, AI keys) are set once in
   **Vercel → Project → Settings → Environment Variables**:
 

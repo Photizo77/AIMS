@@ -1,16 +1,21 @@
 name: CI - Build & Verify
 
-# Automated verification for every update:
-#   - push to main
-#   - any pull request targeting main
-# Runs install + production build so broken code never reaches the
-# deployment pipeline or Vercel.
+# Automated verification for every update.
+#
+# Branch model:
+#   dev   → integration / testing branch. Every change lands here first. CI runs
+#           on each push and Vercel builds a Preview deployment for it — a live
+#           URL you can test before anything reaches production.
+#   main  → production. Only updated by merging dev into it. CI runs here too,
+#           and "Deploy to Vercel (Production)" ships it.
+#
+# Also runs on every pull request into either branch.
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 
 # One run per branch/PR; superseded runs are cancelled to save minutes.
 concurrency:
@@ -39,3 +44,11 @@ jobs:
 
       - name: Build (tsc + vite)
         run: npm run build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aims-dist
+          path: dist
+          retention-days: 7
+          if-no-files-found: error

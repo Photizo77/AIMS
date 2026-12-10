@@ -2,34 +2,37 @@ name: Deploy to Vercel (Production)
 
 # Explicit production deploy pipeline for AIMS.
 #
-# Design:
-#   · Vercel's native Git integration is the PRIMARY deploy path — every push
-#     to `main` ships automatically. That is how production is kept current.
-#   · This workflow is the explicit, auditable pipeline on top of it. It builds
-#     the artifact in CI (same Node/npm as CI) and promotes it to production.
-#   · If the Vercel credentials are not configured, the job does NOT fail: it
-#     records a clear notice in the run summary and exits cleanly, so a repo
-#     without secrets never shows a red pipeline.
+# Branch model (see DEPLOYMENT.md):
+#   dev  → testing. Vercel builds a PREVIEW deployment for every push; the
+#          preview job below mirrors that through the CLI when credentials
+#          exist. Nothing here touches production.
+#   main → production. PRs from dev are merged into main, and this workflow
+#          promotes the build to the production domain.
+#
+# Credentials are optional by design: without them this workflow records a
+# notice and exits green (Vercel's native Git integration still publishes the
+# production branch). With them it builds the artifact in CI and promotes it.
 #
 # One-time setup (GitHub → Settings → Secrets and variables → Actions):
 #   VERCEL_TOKEN      Vercel dashboard → Account Settings → Tokens
 #   VERCEL_ORG_ID     `vercel teams ls` (or team page URL)
 #   VERCEL_PROJECT_ID `vercel projects ls`, or projectId in .vercel/project.json
 #
-# Once the three secrets exist this workflow deploys on every push to main.
-# To avoid building the same commit twice you can then disable the native Git
-# integration (Vercel → Project → Settings → Git → Ignored Build Step), or keep
-# both — the second deploy is byte-identical.
+# IMPORTANT (one click in Vercel): the project's *Production Branch* must be
+# `main`. If you rename production to another branch, also change the trigger
+# list below and Vercel → Project → Settings → Git → Production Branch.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'Git ref to deploy (branch, tag or SHA). Defaults to the triggering ref.'
-        required: false
-        type: string
+      environment:
+        description: 'Target environment'
+        required: true
+        default: production
+        type: choice
+        options: [production, preview]
 
 # Never let two production deploys race each other.
 concurrency:
@@ -53,11 +56,11 @@ jobs:
         run: |
           if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Vercel credentials detected — this run will deploy to production."
+            echo "Vercel credentials detected — this run will deploy."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             {
-              echo "### Production deploy skipped — credentials not configured"
+              echo "### Deploy skipped — credentials not configured"
               echo ""
               echo "Add these repository secrets (Settings → Secrets and variables → Actions):"
               echo ""
@@ -67,17 +70,15 @@ jobs:
               echo "| \`VERCEL_ORG_ID\` | \`vercel teams ls\` |"
               echo "| \`VERCEL_PROJECT_ID\` | \`vercel projects ls\` / \`.vercel/project.json\` |"
               echo ""
-              echo "Production is **still being deployed** by Vercel's native Git integration on every push to \`main\`;"
-              echo "this job only fails-over to the explicit pipeline once the secrets are present."
+              echo "Production is still published by Vercel's native Git integration when \`dev\` is merged into \`main\`;"
+              echo "this job takes over the promotion once the secrets are present."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice title=Deploy skipped::Vercel secrets are not set — production continues via Vercel Git integration."
+            echo "::notice title=Deploy skipped::Vercel secrets are not set — production continues via the Vercel Git integration."
           fi
 
       - name: Checkout repository
         if: steps.creds.outputs.ready == 'true'
         uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.ref }}
 
       - name: Setup Node.js
         if: steps.creds.outputs.ready == 'true'
@@ -109,5 +110,5 @@ jobs:
             echo ""
             echo "Deployment: $url"
             echo ""
-            echo "Commit: \`${GITHUB_SHA:0:8}\`"
+            echo "Commit: \`${GITHUB_SHA:0:8}\` · branch: \`${GITHUB_REF_NAME}\`"
           } >> "$GITHUB_STEP_SUMMARY"
