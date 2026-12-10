@@ -47,16 +47,30 @@ const COMPANY_ADMIN_NAV_ITEMS: NavItem[] = [
   { title: 'Settings', href: '/settings', icon: 'settings', roles: ['COMPANY_ADMIN'] },
 ];
 
+// The System Administrator owns the platform and can reach EVERY module.
 const SYS_ADMIN_NAV_ITEMS: NavItem[] = [
   { title: 'Dashboard', href: '/dashboard', icon: 'dashboard', roles: ['SYS_ADMIN'] },
-  { title: 'System Telemetry & Logs', href: '/analytics', icon: 'monitoring', roles: ['SYS_ADMIN'] },
-  { title: 'Audit & Security Logs', href: '/rbac?tab=audit', icon: 'shield', roles: ['SYS_ADMIN'] },
-  { title: 'System Configuration', href: '/rbac', icon: 'admin_panel_settings', roles: ['SYS_ADMIN'] },
-  { title: 'Full Route Access', href: '/rbac?tab=routes', icon: 'bug_report', roles: ['SYS_ADMIN'] },
-  { title: 'Feed', href: '/feed', icon: 'feed', roles: ['SYS_ADMIN'] },
-  { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['SYS_ADMIN'] },
+  { title: 'User Management', href: '/user-management', icon: 'manage_accounts', roles: ['SYS_ADMIN'] },
+  { title: 'HR & People', href: '/hr', icon: 'people', roles: ['SYS_ADMIN'] },
+  { title: 'Attendance', href: '/attendance', icon: 'schedule', roles: ['SYS_ADMIN'] },
+  { title: 'Finance', href: '/finance', icon: 'account_balance', roles: ['SYS_ADMIN'] },
+  { title: 'Requisition Queue', href: '/approvals', icon: 'approval', roles: ['SYS_ADMIN'] },
+  { title: 'Procurement', href: '/procurement', icon: 'local_shipping', roles: ['SYS_ADMIN'] },
+  { title: 'Grants', href: '/grants', icon: 'volunteer_activism', roles: ['SYS_ADMIN'] },
+  { title: 'Innovations & Tasks', href: '/innovations', icon: 'lightbulb', roles: ['SYS_ADMIN'] },
+  { title: 'Inventory', href: '/inventory', icon: 'inventory_2', roles: ['SYS_ADMIN'] },
+  { title: 'Documents', href: '/documents', icon: 'folder', roles: ['SYS_ADMIN'] },
+  { title: 'Knowledge Base', href: '/knowledge', icon: 'menu_book', roles: ['SYS_ADMIN'] },
+  { title: 'Research', href: '/research', icon: 'science', roles: ['SYS_ADMIN'] },
+  { title: 'CRM', href: '/crm', icon: 'handshake', roles: ['SYS_ADMIN'] },
+  { title: 'Forms Library', href: '/forms', icon: 'description', roles: ['SYS_ADMIN'] },
   { title: 'Reports', href: '/reports', icon: 'summarize', roles: ['SYS_ADMIN'] },
+  { title: 'Analytics & Telemetry', href: '/analytics', icon: 'monitoring', roles: ['SYS_ADMIN'] },
+  { title: 'Roles & Audit', href: '/rbac', icon: 'admin_panel_settings', roles: ['SYS_ADMIN'] },
+  { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['SYS_ADMIN'] },
+  { title: 'Feed', href: '/feed', icon: 'feed', roles: ['SYS_ADMIN'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['SYS_ADMIN'] },
+  { title: 'AI Assistant', href: '/ai-assistant', icon: 'smart_toy', roles: ['SYS_ADMIN'] },
   { title: 'Settings', href: '/settings', icon: 'settings', roles: ['SYS_ADMIN'] },
 ];
 

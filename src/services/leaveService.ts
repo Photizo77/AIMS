@@ -40,11 +40,11 @@ const STAFF_BALANCES: LeaveBalance[] = ACTIVE_STAFF.map((s, i) => {
 function seedState(): LeaveState {
   return {
     requests: [
-      { id: 'l1', name: 'Sarah Aciro', type: 'Annual Leave', days: 2, period: 'Sep 25-26', balance: 12, status: 'pending' },
-      { id: 'l2', name: 'Florence Adong', type: 'Sick Leave', days: 1, period: 'Sep 30', balance: 8, status: 'pending' },
-      { id: 'l3', name: 'Janet Apio', type: 'Unpaid Leave', days: 3, period: 'Oct 1-3', balance: 0, status: 'pending', exceedsThreshold: true },
-      { id: 'l4', name: 'Peter Byamugisha', type: 'Annual Leave', days: 10, period: 'Sep 10-20', balance: 4, status: 'approved', decidedBy: 'Grace Aceng', decidedAt: '2026-09-01' },
-      { id: 'l5', name: 'Isaac Tumusiime', type: 'Study Leave', days: 1, period: 'Sep 15', balance: 2, status: 'approved', decidedBy: 'Grace Aceng', decidedAt: '2026-09-01' },
+      { id: 'l1', name: 'Company Administrator', type: 'Annual Leave', days: 2, period: 'Sep 25-26', balance: 12, status: 'pending' },
+      { id: 'l2', name: 'Company Administrator', type: 'Sick Leave', days: 1, period: 'Sep 30', balance: 8, status: 'pending' },
+      { id: 'l3', name: 'Company Administrator', type: 'Unpaid Leave', days: 3, period: 'Oct 1-3', balance: 0, status: 'pending', exceedsThreshold: true },
+      { id: 'l4', name: 'Company Administrator', type: 'Annual Leave', days: 10, period: 'Sep 10-20', balance: 4, status: 'approved', decidedBy: 'Company Administrator', decidedAt: '2026-09-01' },
+      { id: 'l5', name: 'Company Administrator', type: 'Study Leave', days: 1, period: 'Sep 15', balance: 2, status: 'approved', decidedBy: 'Company Administrator', decidedAt: '2026-09-01' },
     ],
     balances: STAFF_BALANCES,
   };

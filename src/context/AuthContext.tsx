@@ -8,7 +8,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User, Role } from '@/types';
 import { ROLE_LABELS } from '@/config/roles';
-import { LOGIN_STAFF } from '@/data/roster';
+import { LOGIN_STAFF, staffByEmail } from '@/data/roster';
 import { userOpsGet } from '@/services/userOpsService';
 import {
   apiEnabled,
@@ -80,17 +80,14 @@ function personaFor(email: string): User | null {
 }
 
 /**
- * Logins issued through the onboarding pipeline. Provisioning writes a real
- * account (email + temporary password + role); those hire credentials must be
- * able to sign in, otherwise "give them a login" would only be a checklist tick.
- * Returns null when the email is unknown or the password does not match.
+ * A login issued through the onboarding pipeline, looked up by email.
+ * Returns null when the email has no provisioned account.
  */
-function onboardedAccountFor(email: string, password: string): User | null {
+function onboardedUserByEmail(email: string): User | null {
   const hire = userOpsGet.onboardees().find(
-    (o) => o.account && o.account.loginEmail.toLowerCase() === email,
+    (o) => o.account && o.account.loginEmail.toLowerCase() === email.toLowerCase(),
   );
   if (!hire?.account) return null;
-  if (hire.account.temporaryPassword && hire.account.temporaryPassword !== password) return null;
   const record = userOpsGet.users().find((u) => u.id === hire.account?.userRecordId);
   return {
     id: record?.id ?? hire.id,
@@ -103,6 +100,48 @@ function onboardedAccountFor(email: string, password: string): User | null {
   };
 }
 
+/**
+ * Resolve an authenticated backend identity to its AIMS record.
+ *
+ * The backend database still holds accounts that were removed from the roster,
+ * so only credentials belonging to a rostered user — or a hire whose login was
+ * issued in the onboarding pipeline — are allowed into the system. For a
+ * rostered user the roster's name/role/department always wins over the backend
+ * payload, so a renamed account (admin@aims.org → Maya Namutebi) displays
+ * correctly instead of the stale database name.
+ */
+function resolveIdentity(apiUser: ApiUser): User | null {
+  const rostered = staffByEmail(apiUser.email);
+  if (rostered) {
+    return {
+      ...toUser(apiUser),
+      id: rostered.id,
+      name: rostered.name,
+      role: rostered.role,
+      department: rostered.department,
+    };
+  }
+  return onboardedUserByEmail(apiUser.email);
+}
+
+const NOT_PROVISIONED =
+  'This account is not provisioned in AIMS. Only rostered users and employees onboarded through the pipeline can sign in — contact the System Administrator.';
+
+/**
+ * Logins issued through the onboarding pipeline. Provisioning writes a real
+ * account (email + temporary password + role); those hire credentials must be
+ * able to sign in, otherwise "give them a login" would only be a checklist tick.
+ * Returns null when the email is unknown or the password does not match.
+ */
+function onboardedAccountFor(email: string, password: string): User | null {
+  const hire = userOpsGet.onboardees().find(
+    (o) => o.account && o.account.loginEmail.toLowerCase() === email,
+  );
+  if (!hire?.account) return null;
+  if (hire.account.temporaryPassword && hire.account.temporaryPassword !== password) return null;
+  return onboardedUserByEmail(email);
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -112,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => {
     if (!apiEnabled || !getToken()) return null;
     const cached = getCachedUser();
-    return cached ? toUser(cached) : null;
+    return cached ? resolveIdentity(cached) : null;
   });
   const [authMode, setAuthMode] = useState<'api' | 'local'>(() =>
     apiEnabled && getToken() && getCachedUser() ? 'api' : 'local'
@@ -129,14 +168,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const cached = getCachedUser();
     if (cached) {
-      setUser(toUser(cached));
-      setAuthMode('api');
+      const resolved = resolveIdentity(cached);
+      if (resolved) {
+        setUser(resolved);
+        setAuthMode('api');
+      } else {
+        // A cached session for an account that is no longer provisioned
+        setToken(null);
+        setCachedUser(null);
+      }
     }
 
     apiMe().then((res) => {
       if (cancelled) return;
       if (res.ok) {
-        setUser(toUser(res.data));
+        const resolved = resolveIdentity(res.data);
+        if (!resolved) {
+          setToken(null);
+          setCachedUser(null);
+          setUser(null);
+          setAuthMode('local');
+          return;
+        }
+        setUser(resolved);
         setCachedUser(res.data);
         setAuthMode('api');
       } else if (res.status === 401 || res.status === 403) {
@@ -161,7 +215,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiLogin(email, passwordRaw);
       if (res.ok) {
         const apiUser = res.data.user;
-        const u = toUser(apiUser);
+        const u = resolveIdentity(apiUser);
+        if (!u) {
+          // Credentials are valid server-side, but this account is not part of
+          // the AIMS roster (or an onboarded hire) — refuse entry.
+          setToken(null);
+          setCachedUser(null);
+          return { user: null, error: NOT_PROVISIONED, mode: 'api' };
+        }
         setToken(res.data.token);
         setCachedUser(apiUser);
         setUser(u);

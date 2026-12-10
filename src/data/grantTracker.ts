@@ -367,14 +367,14 @@ export interface AppliedGrant {
 }
 
 export const APPLIED_HISTORY: AppliedGrant[] = [
-  { id: 'g5', title: 'Women-Led Agri-Business Accelerator', funder: 'UN Women', stage: 'Awarded', amountRequested: 'UGX 380M', amountAwarded: 'UGX 350M', handler: 'Janet Apio', note: 'Awarded — agreement signed and handed to Finance for onboarding.' },
-  { id: 'g1', title: 'Community Land Rights Documentation', funder: 'USAID', stage: 'Under Review', amountRequested: 'UGX 450M', handler: 'Sarah Aciro', note: 'Submitted to funder; currently addressing funder feedback.' },
-  { id: 'g3', title: 'Youth Digital Literacy Program', funder: 'Mastercard Foundation', stage: 'Submitted', amountRequested: 'UGX 310M', handler: 'Janet Apio', note: 'Submitted; awaiting funder decision by 1 October 2026.' },
-  { id: 'g2', title: 'Climate-Smart Farming Initiative', funder: 'EU Delegation', stage: 'Drafting', amountRequested: 'UGX 820M', handler: 'Sarah Aciro', note: 'Full proposal draft in progress; budget validation with Finance next.' },
-  { id: 'g7', title: 'Indigenous Knowledge Preservation', funder: 'Ford Foundation', stage: 'Drafting', amountRequested: 'UGX 270M', handler: 'Janet Apio', note: 'Community consultation complete; full proposal draft due 20 September.' },
-  { id: 'g4', title: 'Post-Harvest Loss Reduction Pilot', funder: 'WFP', stage: 'Identified', amountRequested: 'UGX 560M', handler: 'Florence Adong', note: 'RFP analysed; concept note drafting.' },
-  { id: 'g8', title: 'Solar Irrigation for Smallholders', funder: 'GCF', stage: 'Identified', amountRequested: 'UGX 680M', handler: 'Florence Adong', note: 'Funder criteria assessment in progress.' },
-  { id: 'g6', title: 'Rural Water Infrastructure Assessment', funder: 'World Bank', stage: 'Declined', amountRequested: 'UGX 920M', handler: 'Sarah Aciro', note: 'Declined by funder — strategic misalignment cited.' },
+  { id: 'g5', title: 'Women-Led Agri-Business Accelerator', funder: 'UN Women', stage: 'Awarded', amountRequested: 'UGX 380M', amountAwarded: 'UGX 350M', handler: 'Unassigned', note: 'Awarded — agreement signed and handed to Finance for onboarding.' },
+  { id: 'g1', title: 'Community Land Rights Documentation', funder: 'USAID', stage: 'Under Review', amountRequested: 'UGX 450M', handler: 'Unassigned', note: 'Submitted to funder; currently addressing funder feedback.' },
+  { id: 'g3', title: 'Youth Digital Literacy Program', funder: 'Mastercard Foundation', stage: 'Submitted', amountRequested: 'UGX 310M', handler: 'Unassigned', note: 'Submitted; awaiting funder decision by 1 October 2026.' },
+  { id: 'g2', title: 'Climate-Smart Farming Initiative', funder: 'EU Delegation', stage: 'Drafting', amountRequested: 'UGX 820M', handler: 'Unassigned', note: 'Full proposal draft in progress; budget validation with Finance next.' },
+  { id: 'g7', title: 'Indigenous Knowledge Preservation', funder: 'Ford Foundation', stage: 'Drafting', amountRequested: 'UGX 270M', handler: 'Unassigned', note: 'Community consultation complete; full proposal draft due 20 September.' },
+  { id: 'g4', title: 'Post-Harvest Loss Reduction Pilot', funder: 'WFP', stage: 'Identified', amountRequested: 'UGX 560M', handler: 'Unassigned', note: 'RFP analysed; concept note drafting.' },
+  { id: 'g8', title: 'Solar Irrigation for Smallholders', funder: 'GCF', stage: 'Identified', amountRequested: 'UGX 680M', handler: 'Unassigned', note: 'Funder criteria assessment in progress.' },
+  { id: 'g6', title: 'Rural Water Infrastructure Assessment', funder: 'World Bank', stage: 'Declined', amountRequested: 'UGX 920M', handler: 'Unassigned', note: 'Declined by funder — strategic misalignment cited.' },
 ];
 
 /** Look up similar applications we have made before, by grant id */

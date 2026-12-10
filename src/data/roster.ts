@@ -4,10 +4,11 @@
 // Login accounts, HR directory, feed mentions, notification
 // addressing and handoffs all resolve against this one list.
 //
-// FRESH START: the organisation is empty apart from Maya Namutebi
-// (Company Administrator). Every other hire is added through the
-// onboarding pipeline — Employee Information Form → provision login,
-// role, 2FA and assets.
+// FRESH START: the organisation has exactly two system users:
+//   · Maya Namutebi   — Company Administrator (people, payroll, inventory)
+//   · Okello Komakech — System Administrator (every module, full authority)
+// Every other hire is added through the onboarding pipeline — Employee
+// Information Form → provision login, role, 2FA and assets.
 // ============================================================
 
 import type { Role } from '@/types';
@@ -34,6 +35,16 @@ export const STAFF_ROSTER: StaffMember[] = [
     role: 'COMPANY_ADMIN',
     department: 'HR & Admin',
     position: 'Company Administrator',
+    status: 'active',
+  },
+  {
+    id: 'user-sysadmin-001',
+    name: 'Okello Komakech',
+    email: 'okello.komakech@ardhi.org.ug',
+    loginEmail: 'sysadmin@aims.org',
+    role: 'SYS_ADMIN',
+    department: 'IT',
+    position: 'System Administrator',
     status: 'active',
   },
 ];
