@@ -1,291 +1,292 @@
 // src/pages/Settings.tsx
-import { useRef, useState } from 'react';
+// ============================================================
+// AIMS — My Account. Two tabs:
+//   Profile  — picture (shrunk in the browser before upload) and your details
+//   Settings — notification preferences and a password change
+// Reached from the top-bar profile menu and the "My Account" sidebar item.
+// ============================================================
+import { useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
-import { ServerSyncPanel } from '@/components/sync/ServerSyncPanel';
-import { cn } from '@/lib/utils';
-import { exportAllData, exportModuleData, importAllData, validateVaultFile, downloadFile, toCSV, vaultFilename, DATA_VAULT_VERSION, DATA_VAULT_BASELINE, STORAGE_KEYS, flashAllSystemData } from '@/lib/storage';
-import { grantService } from '@/services/grantService';
-import { innovationService } from '@/services/innovationService';
-import { financeService } from '@/services/financeService';
-import { getAllRequisitions } from '@/services/requisitionService';
-import { STAFF_ROSTER } from '@/data/roster';
 import { userOpsGet } from '@/services/userOpsService';
-import { apiEnabled } from '@/lib/api';
-import { PageHero } from '@/components/ui/PageHero';
+import { apiChangePassword, apiEnabled } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+type Tab = 'profile' | 'settings';
+
+const AVATAR_MAX_PX = 256;
+
+/** Shrink a picture to at most 256 px and re-encode it, so a large phone photo uploads quickly. */
+function shrinkImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, AVATAR_MAX_PX / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { URL.revokeObjectURL(url); reject(new Error('no canvas')); return; }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable image')); };
+    img.src = url;
+  });
+}
+
+const sectionCls = 'bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 flex flex-col gap-6';
+const labelCls = 'block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1.5';
+const inputCls = 'w-full h-11 px-3.5 border border-slate-300 rounded-[10px] text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-aims-green/50';
+const lockedCls = 'w-full h-11 px-3.5 border border-slate-200 rounded-[10px] text-sm bg-slate-50 text-slate-500';
+
+function SectionHeading({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div>
+      <h2 className="text-[17px] font-bold text-slate-900">{title}</h2>
+      <p className="text-[13px] text-slate-500 mt-1">{hint}</p>
+    </div>
+  );
+}
 
 export function Settings() {
-  const { user, updateAvatar } = useAuth();
+  const { user, authMode, updateProfile } = useAuth();
   const { showToast } = useNotifications();
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get('tab') === 'settings' ? 'settings' : 'profile';
+  const setTab = (t: Tab) => setParams(t === 'profile' ? {} : { tab: t }, { replace: true });
+
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const importRef = useRef<HTMLInputElement>(null);
   const [imgError, setImgError] = useState(false);
-  const [showFlash, setShowFlash] = useState(false);
-  const [flashText, setFlashText] = useState('');
-  const [pendingVault, setPendingVault] = useState<Record<string, unknown> | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [name, setName] = useState(user?.name ?? '');
+  const [savingName, setSavingName] = useState(false);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) { showToast({ title: 'Too Large', message: 'Max 2MB allowed.', type: 'error' }); return; }
-      const reader = new FileReader();
-      reader.onloadend = () => { updateAvatar(reader.result as string); setImgError(false); showToast({ title: 'Photo Updated', message: 'Your profile photo has been updated.', type: 'success' }); };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // ── Data Vault: backup / restore / per-domain export ──
-  const handleExportBackup = () => {
-    const envelope = exportAllData();
-    const keys = Object.keys(envelope.data).length;
-    downloadFile(vaultFilename('backup'), JSON.stringify(envelope, null, 2));
-    showToast({ title: 'Full Backup Exported', message: `Timestamped JSON (${keys} storage keys, format v${envelope.version}).`, type: 'success' });
-  };
-
-  // Module-specific JSON export (timestamped envelope around one domain)
-  const handleExportModuleJSON = (domain: string, storageKey: string) => {
-    const envelope = exportModuleData(storageKey);
-    const count = envelope.counts[storageKey] ?? 0;
-    downloadFile(vaultFilename('module', domain), JSON.stringify(envelope, null, 2));
-    showToast({ title: 'Module Exported', message: `${domain} exported as JSON (${count} record(s)).`, type: 'success' });
-  };
-
-  const handleRestoreFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as Record<string, unknown>;
-        const check = validateVaultFile(parsed);
-        if (!check.ok || !parsed) {
-          showToast({ title: 'Import Rejected', message: check.reason ?? 'The file is not a valid AIMS backup.', type: 'error' });
-          return;
-        }
-        // Staging until the admin confirms the overwrite warning
-        setPendingVault(parsed);
-      } catch {
-        showToast({ title: 'Import Failed', message: 'The file is not a valid AIMS backup.', type: 'error' });
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const confirmRestore = () => {
-    if (!pendingVault) return;
-    try {
-      importAllData(pendingVault);
-      showToast({ title: 'Backup Restored', message: 'Data imported — reloading the app with your restored dataset.', type: 'success' });
-    } catch {
-      showToast({ title: 'Restore Failed', message: 'Could not apply the backup to this browser.', type: 'error' });
-      setPendingVault(null);
-      return;
-    }
-    setPendingVault(null);
-    // Reload so every store re-reads the restored data from localStorage
-    window.setTimeout(() => window.location.reload(), 900);
-  };
-
-  // ── Flash / factory reset — wipes EVERY aim_* key so no mock or demo data remains ──
-  const flashSystem = () => {
-    flashAllSystemData();
-    window.location.reload();
-  };
-
-  const handleExportCSV = (domain: string) => {
-    if (domain === 'grants') {
-      downloadFile('grants.csv', toCSV(grantService.getAllGrants().map((g) => ({ id: g.id, title: g.title, funder: g.funder, stage: g.stage, deadline: g.deadline, requested: g.amountRequested, handler: g.handler }))), 'text/csv');
-    } else if (domain === 'projects') {
-      downloadFile('innovations.csv', toCSV(innovationService.getAllProjects().map((p) => ({ id: p.id, title: p.title, stage: p.stage, lead: p.leadName, progress: p.progressPercent, daysInStage: p.daysInStage, budget: p.budget ?? '' }))), 'text/csv');
-    } else if (domain === 'requisitions') {
-      downloadFile('requisitions.csv', toCSV(getAllRequisitions().map((r) => ({ id: r.id, title: r.title, dept: r.dept, amount: r.amount, status: r.status, requester: r.requester }))), 'text/csv');
-    } else if (domain === 'staff') {
-      downloadFile('staff.csv', toCSV(STAFF_ROSTER.map((s) => ({ name: s.name, email: s.email, role: s.role, department: s.department, position: s.position, status: s.status }))), 'text/csv');
-    } else if (domain === 'finance') {
-      downloadFile('finance.csv', toCSV(financeService.getBudgets().map((b) => ({ department: b.dept, budget: b.budget, spent: b.actual, forecastPct: b.forecastPct }))), 'text/csv');
-    }
-    showToast({ title: 'Exported', message: `${domain} exported as CSV.`, type: 'success' });
-  };
-
-  // ── Module catalogue for JSON exports (timestamped envelope per domain) ──
-  const JSON_MODULES: { domain: string; key: string; label: string }[] = [
-    { domain: 'grants', key: STORAGE_KEYS.grants, label: 'Grants' },
-    { domain: 'projects', key: STORAGE_KEYS.projects, label: 'Projects' },
-    { domain: 'finance', key: STORAGE_KEYS.finance, label: 'Finance' },
-    { domain: 'requisitions', key: STORAGE_KEYS.requisitions, label: 'Requisitions' },
-    { domain: 'compliance', key: STORAGE_KEYS.compliance, label: 'Compliance vault' },
-    { domain: 'contracts', key: STORAGE_KEYS.contracts, label: 'Contracts' },
-    { domain: 'leave', key: STORAGE_KEYS.leave, label: 'Leave' },
-    { domain: 'inventory', key: STORAGE_KEYS.inventory, label: 'Inventory' },
-    { domain: 'employees', key: STORAGE_KEYS.employees, label: 'Employees' },
-    { domain: 'docs', key: STORAGE_KEYS.docsLibrary, label: 'Documents' },
-    { domain: 'attendance', key: STORAGE_KEYS.attendanceRegister, label: 'Attendance' },
-    { domain: 'forms', key: STORAGE_KEYS.formSubmissions, label: 'Form submissions' },
-    { domain: 'notifications', key: STORAGE_KEYS.notifications, label: 'Notifications' },
-    { domain: 'feed', key: STORAGE_KEYS.feed, label: 'Feed' },
-  ];
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [savingPw, setSavingPw] = useState(false);
 
   if (!user) return null;
   const myAccount = userOpsGet.users().find((u) => u.id === user.id);
-  const vaultMeta = pendingVault as ({ app?: string; type?: string; version?: string; exportedAt?: string; data?: Record<string, unknown>; counts?: Record<string, number> } & Record<string, unknown>) | null;
-  const vaultKeyCount = vaultMeta?.data ? Object.keys(vaultMeta.data).length : Object.keys(pendingVault ?? {}).filter((k) => k.startsWith('aims_')).length;
-  const vaultDomainCounts = vaultMeta?.counts ? Object.entries(vaultMeta.counts).slice(0, 10) : [];
+  const serverSession = apiEnabled && authMode === 'api';
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg)$/.test(file.type)) {
+      showToast({ title: 'Not a picture', message: 'Choose a PNG or JPEG image.', type: 'error' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const dataUrl = await shrinkImage(file);
+      const res = await updateProfile({ avatarUrl: dataUrl });
+      if (!res.ok) throw new Error(res.error);
+      setImgError(false);
+      showToast({ title: 'Picture updated', message: 'Your profile picture has been saved.', type: 'success' });
+    } catch (err) {
+      showToast({ title: 'Upload failed', message: (err as Error).message || 'Could not read that picture.', type: 'error' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    const res = await updateProfile({ avatarUrl: null });
+    if (res.ok) showToast({ title: 'Picture removed', message: 'Your initial is shown instead.', type: 'success' });
+    else showToast({ title: 'Could not remove', message: res.error ?? 'Try again.', type: 'error' });
+  };
+
+  const handleSaveName = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      showToast({ title: 'Name too short', message: 'Enter your full name.', type: 'error' });
+      return;
+    }
+    setSavingName(true);
+    const res = await updateProfile({ name: trimmed });
+    setSavingName(false);
+    if (res.ok) showToast({ title: 'Profile saved', message: 'Your details have been updated.', type: 'success' });
+    else showToast({ title: 'Save failed', message: res.error ?? 'Try again.', type: 'error' });
+  };
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    if (pw.next.length < 8) { setPwError('Use at least 8 characters for the new password.'); return; }
+    if (pw.next !== pw.confirm) { setPwError('The two new passwords do not match.'); return; }
+    setSavingPw(true);
+    const res = await apiChangePassword(pw.current, pw.next);
+    setSavingPw(false);
+    if (!res.ok) { setPwError(res.error); return; }
+    setPw({ current: '', next: '', confirm: '' });
+    showToast({ title: 'Password updated', message: 'Use your new password next time you sign in.', type: 'success' });
+  };
+
+  const tabs: { id: Tab; label: string; icon: string }[] = [
+    { id: 'profile', label: 'Profile', icon: 'person' },
+    { id: 'settings', label: 'Settings', icon: 'settings' },
+  ];
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <PageHero title="Settings" subtitle="Manage your profile, preferences and data" icon="settings" />
-
-      {/* PROFILE PHOTO */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
-        <h2 className="text-base font-bold text-slate-900 mb-4">Profile Photo</h2>
-        <div className="flex items-center gap-6">
-          {user.avatarUrl && !imgError ? (
-            <img src={user.avatarUrl} alt={user.name} className="w-20 h-20 rounded-full border-2 border-slate-200 object-cover" onError={() => setImgError(true)} />
-          ) : (
-            <div className="w-20 h-20 rounded-full bg-aims-green flex items-center justify-center text-white text-2xl font-bold">{user.name.charAt(0)}</div>
-          )}
-          <div>
-            <button onClick={() => fileInputRef.current?.click()} className="px-4 py-2 bg-aims-navy text-white rounded-lg text-sm font-bold hover:opacity-90 mb-2">Upload New Photo</button>
-            <p className="text-xs text-slate-500">JPG, PNG or GIF. Max 2MB.</p>
-          </div>
-          <input type="file" ref={fileInputRef} onChange={handlePhotoUpload} accept="image/*" className="hidden" />
-        </div>
+    <div className="max-w-[880px] mx-auto px-2 sm:px-6 py-6 sm:py-10 flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-[28px] font-extrabold text-black tracking-tight">My account</h1>
+        <p className="text-[15px] text-slate-600">Manage your profile and account settings.</p>
       </div>
 
-      {/* PROFILE INFO */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
-        <h2 className="text-base font-bold text-slate-900 mb-4">Profile Information</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div><label className="block text-xs font-bold text-slate-500 uppercase mb-1">Full Name</label><input type="text" defaultValue={user.name} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-aims-green/50" /></div>
-          <div><label className="block text-xs font-bold text-slate-500 uppercase mb-1">User ID (unique)</label><input type="text" value={myAccount?.userCode ?? '—'} disabled className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-500 font-mono" /></div>
-          <div><label className="block text-xs font-bold text-slate-500 uppercase mb-1">Email</label><input type="email" defaultValue={user.email} disabled className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-500" /></div>
-          <div><label className="block text-xs font-bold text-slate-500 uppercase mb-1">Role</label><input type="text" defaultValue={user.role.replace('_', ' ')} disabled className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-500" /></div>
-          <div><label className="block text-xs font-bold text-slate-500 uppercase mb-1">Department</label><input type="text" defaultValue={user.department} disabled className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-500" /></div>
-        </div>
-      </div>
-
-      {/* NOTIFICATION PREFERENCES */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
-        <h2 className="text-base font-bold text-slate-900 mb-4">Notification Preferences</h2>
-        <div className="space-y-3">
-          {[
-            { label: 'Email notifications for approvals', defaultChecked: true },
-            { label: 'Grant deadline reminders', defaultChecked: true },
-            { label: 'Feed post notifications', defaultChecked: false },
-            { label: 'System maintenance alerts', defaultChecked: true },
-          ].map((pref, i) => (
-            <label key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg cursor-pointer hover:bg-slate-100 transition-colors">
-              <span className="text-sm font-medium text-slate-700">{pref.label}</span>
-              <input type="checkbox" defaultChecked={pref.defaultChecked} className="w-4 h-4 rounded border-slate-300 text-aims-green focus:ring-aims-green" />
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* DATA VAULT — backup & restore */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
-        <h2 className="text-base font-bold text-slate-900 mb-1">Data Vault — Backup & Restore</h2>
-        <p className="text-xs text-slate-500 mb-4">Everything (grants, proposals, projects, requisitions, finance, feed, notifications) lives in this browser. Export a backup regularly — restore it on any device.</p>
-        <div className="flex flex-wrap gap-2 mb-4">
-          <button onClick={handleExportBackup} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90 flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[15px]">download</span>Export Full Backup (JSON)
+      <div role="tablist" className="flex gap-1 border-b border-slate-200">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              'flex items-center gap-1.5 h-11 px-4 -mb-px border-b-[3px] text-sm font-bold transition-colors',
+              tab === t.id ? 'text-aims-navy border-aims-navy' : 'text-slate-500 border-transparent hover:text-slate-800'
+            )}
+          >
+            <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
+            {t.label}
           </button>
-          <button onClick={() => importRef.current?.click()} className="px-4 py-2 bg-aims-green text-white text-xs font-bold rounded-lg hover:bg-aims-green/90 flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[15px]">upload</span>Restore from Backup
-          </button>
-          <input ref={importRef} type="file" accept="application/json,.json" onChange={handleRestoreFileSelected} className="hidden" />
-        </div>
-        <p className="text-[10px] text-slate-400 mb-3 flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-[12px]">shield</span>Backup format v{DATA_VAULT_VERSION} · baseline {DATA_VAULT_BASELINE} · every export is timestamped and carries full metadata. Restoring replaces all current data (a confirmation step appears first).
-        </p>
-
-        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Per-domain CSV export</p>
-        <div className="flex flex-wrap gap-2 mb-4">
-          {(['grants', 'projects', 'requisitions', 'finance', 'staff'] as const).map((d) => (
-            <button key={d} onClick={() => handleExportCSV(d)} className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-100 capitalize">{d}.csv</button>
-          ))}
-        </div>
-
-        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Per-domain JSON export (timestamped)</p>
-        <div className="flex flex-wrap gap-2">
-          {JSON_MODULES.map((m) => (
-            <button key={m.domain} onClick={() => handleExportModuleJSON(m.domain, m.key)} className="px-3 py-1.5 bg-aims-mint/20 border border-aims-mint/40 rounded-lg text-[10px] font-bold text-aims-navy hover:bg-aims-mint/40" title={m.label}>{m.domain}.json</button>
-          ))}
-        </div>
-
-        {/* Flash the system — factory reset */}
-        <div className="mt-6 pt-5 border-t-2 border-red-100">
-          <h3 className="text-sm font-extrabold text-red-600 flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px]">restart_alt</span>Flash System (Factory Reset)</h3>
-          <p className="text-xs text-slate-500 mt-1 mb-3">AIMS starts <strong>clean</strong> — no dummy records. Use the buttons below: {apiEnabled
-            ? <>flash clears the copy cached in <strong>this browser</strong> and signs you out — the shared server database is not touched, and your data loads again on the next sign-in.</>
-            : <>flash wipes every record in this browser and restarts empty; there is no demo dataset to load any more — every record is real.</>}</p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => setShowFlash(true)} className="px-4 py-2 bg-red-500 text-white text-xs font-bold rounded-lg hover:bg-red-600 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[15px]">bolt</span>Flash / Reset to Clean
-            </button>
-          </div>
-          {/* The demo-dataset loader was removed: it re-injected demo staff who are
-              no longer system users. Real records only from here on. */}
-        </div>
+        ))}
       </div>
 
-      {/* SERVER SYNC — AIMS backend integration */}
-      <div className="mb-6">
-        <ServerSyncPanel />
-      </div>
+      {tab === 'profile' && (
+        <div className="flex flex-col gap-6">
+          <section className={sectionCls}>
+            <SectionHeading title="Profile picture" hint="This photo appears beside your name across AIMS." />
+            <div className="flex items-center gap-6 flex-wrap">
+              {user.avatarUrl && !imgError ? (
+                <img src={user.avatarUrl} alt={user.name} className="w-24 h-24 rounded-full border border-slate-200 object-cover shrink-0" onError={() => setImgError(true)} />
+              ) : (
+                <div className="w-24 h-24 rounded-full bg-aims-green flex items-center justify-center text-white text-4xl font-bold shrink-0">{user.name.charAt(0)}</div>
+              )}
+              <div className="flex flex-col gap-2 flex-1 min-w-[240px]">
+                <div className="flex gap-2 flex-wrap">
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    className="flex items-center gap-1.5 h-11 px-[18px] bg-aims-navy text-white rounded-[10px] text-sm font-bold hover:opacity-90 disabled:opacity-60"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">photo_camera</span>
+                    {uploading ? 'Uploading…' : 'Upload picture'}
+                  </button>
+                  {user.avatarUrl && (
+                    <button onClick={handleRemovePhoto} className="h-11 px-[18px] bg-white text-slate-600 border border-slate-200 rounded-[10px] text-sm font-semibold hover:bg-slate-50">
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  PNG or JPEG. Big pictures are made smaller before they are sent, so a large phone photo is fine and uploading stays quick.
+                </p>
+              </div>
+              <input type="file" ref={fileInputRef} onChange={handlePhotoUpload} accept="image/png,image/jpeg" className="hidden" />
+            </div>
+          </section>
 
-      {/* Restore confirmation modal — validating & confirming an uploaded backup */}
-      {pendingVault && vaultMeta && (
-        <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setPendingVault(null)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start gap-3 mb-3">
-              <div className="w-11 h-11 rounded-full bg-aims-orange/15 flex items-center justify-center shrink-0"><span className="material-symbols-outlined text-aims-orange text-[22px]">restore</span></div>
+          <form onSubmit={handleSaveName} className={sectionCls}>
+            <SectionHeading title="Profile details" hint="Your email, role and department are set by an administrator." />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
               <div>
-                <h3 className="text-lg font-extrabold text-slate-900">Restore Backup?</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Backup v{vaultMeta.version ?? 'legacy'} · exported {vaultMeta.exportedAt ? new Date(vaultMeta.exportedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'date unknown'}</p>
+                <label htmlFor="p-name" className={labelCls}>Full name</label>
+                <input id="p-name" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label htmlFor="p-email" className={labelCls}>Email</label>
+                <input id="p-email" value={user.email} disabled className={lockedCls} />
+              </div>
+              <div>
+                <label htmlFor="p-id" className={labelCls}>User ID</label>
+                <input id="p-id" value={myAccount?.userCode ?? '—'} disabled className={cn(lockedCls, 'font-mono')} />
+              </div>
+              <div>
+                <label htmlFor="p-role" className={labelCls}>Role</label>
+                <input id="p-role" value={user.role.replace(/_/g, ' ')} disabled className={lockedCls} />
+              </div>
+              <div>
+                <label htmlFor="p-dept" className={labelCls}>Department</label>
+                <input id="p-dept" value={user.department || '—'} disabled className={lockedCls} />
               </div>
             </div>
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-3">
-              <p className="text-xs font-bold text-red-600 flex items-center gap-1.5"><span className="material-symbols-outlined text-[14px]">warning</span>This will replace all current data in this browser.</p>
-              <p className="text-[11px] text-red-500 mt-1">Everything stored under the AIMS keys will be overwritten with the contents of this backup file.</p>
-            </div>
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 mb-4">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Backup contents — {vaultKeyCount} storage key(s)</p>
-              {vaultDomainCounts.length > 0 ? (
-                <div className="space-y-1">
-                  {vaultDomainCounts.map(([k, c]) => (
-                    <p key={k} className="text-[11px] font-mono text-slate-600 flex items-center justify-between"><span>{k}</span><span className="font-bold">{c} record(s)</span></p>
-                  ))}
-                  {vaultDomainCounts.length < vaultKeyCount && <p className="text-[10px] text-slate-400 italic">…and {vaultKeyCount - vaultDomainCounts.length} more</p>}
-                </div>
-              ) : (
-                <p className="text-[11px] font-mono text-slate-600">{Object.keys(pendingVault).filter((k) => k.startsWith('aims_')).slice(0, 10).join('\n')}</p>
-              )}
-            </div>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setPendingVault(null)} className="px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-              <button onClick={confirmRestore} className="px-4 py-2 bg-aims-green text-white text-sm font-bold rounded-lg hover:bg-aims-green/90 flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px]">restore</span>Restore & Reload
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <button
+                type="submit"
+                disabled={savingName || name.trim() === user.name}
+                className="h-11 px-[22px] bg-aims-green text-white rounded-[10px] text-sm font-bold hover:opacity-90 disabled:opacity-50"
+              >
+                {savingName ? 'Saving…' : 'Save changes'}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
-      {/* Flash confirmation modal */}
-      {showFlash && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowFlash(false)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-extrabold text-red-600 mb-1">Flash the System?</h3>
-            <p className="text-sm text-slate-600 mb-4">This permanently clears every AIMS record stored in this browser (including any demo dataset) and reloads a <strong>completely clean system</strong> — only data you enter afterwards will appear. Export a backup first if you might need the data.</p>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Type <span className="text-red-600">RESET</span> to confirm</label>
-            <input value={flashText} onChange={(e) => setFlashText(e.target.value)} placeholder="RESET" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-red-400" />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowFlash(false)} className="px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-              <button onClick={flashSystem} disabled={flashText.trim() !== 'RESET'} className={cn('px-4 py-2 rounded-lg text-sm font-bold', flashText.trim() === 'RESET' ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-slate-100 text-slate-400 cursor-not-allowed')}>Flash System</button>
+      {tab === 'settings' && (
+        <div className="flex flex-col gap-6">
+          <section className={sectionCls}>
+            <SectionHeading title="Notification preferences" hint="Choose what AIMS tells you about." />
+            <div className="flex flex-col gap-3">
+              {[
+                { label: 'Email notifications for approvals', defaultChecked: true },
+                { label: 'Grant deadline reminders', defaultChecked: true },
+                { label: 'Feed post notifications', defaultChecked: false },
+                { label: 'System maintenance alerts', defaultChecked: true },
+              ].map((pref) => (
+                <label key={pref.label} className="flex items-center justify-between gap-4 min-h-[52px] px-4 bg-slate-50 border border-slate-100 rounded-[10px] cursor-pointer hover:bg-slate-100 transition-colors">
+                  <span className="text-sm font-medium text-slate-700">{pref.label}</span>
+                  <input type="checkbox" defaultChecked={pref.defaultChecked} className="w-[18px] h-[18px] accent-aims-green" />
+                </label>
+              ))}
             </div>
-          </div>
+          </section>
+
+          <form onSubmit={handleChangePassword} className={sectionCls}>
+            <SectionHeading title="Reset password" hint="Use at least 8 characters. You stay signed in on this device after the change." />
+            {serverSession ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
+                  <div className="sm:col-span-2 sm:max-w-[calc(50%-12px)]">
+                    <label htmlFor="pw-cur" className={labelCls}>Current password</label>
+                    <input id="pw-cur" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={inputCls} required />
+                  </div>
+                  <div>
+                    <label htmlFor="pw-new" className={labelCls}>New password</label>
+                    <input id="pw-new" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={inputCls} required />
+                  </div>
+                  <div>
+                    <label htmlFor="pw-conf" className={labelCls}>Confirm new password</label>
+                    <input id="pw-conf" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} className={inputCls} required />
+                  </div>
+                </div>
+                {pwError && (
+                  <p role="alert" className="text-sm font-semibold text-red-600 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">error</span>{pwError}
+                  </p>
+                )}
+                <div className="flex justify-end pt-2 border-t border-slate-100">
+                  <button type="submit" disabled={savingPw} className="h-11 px-[22px] bg-aims-navy text-white rounded-[10px] text-sm font-bold hover:opacity-90 disabled:opacity-60">
+                    {savingPw ? 'Updating…' : 'Update password'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-slate-600 bg-slate-50 border border-slate-100 rounded-[10px] px-4 py-3">
+                Password changes need a sign-in through the AIMS server. Sign out and sign in with your AIMS account to change it here.
+              </p>
+            )}
+          </form>
         </div>
       )}
     </div>

@@ -15,7 +15,7 @@ const CD_NAV_ITEMS: NavItem[] = [
   { title: 'Email', href: '/email', icon: 'mail', roles: ['CD'] },
   { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['CD'] },
   { title: 'Reports', href: '/reports', icon: 'summarize', roles: ['CD'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['CD'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['CD'] },
 ];
 
 const ED_NAV_ITEMS: NavItem[] = [
@@ -32,7 +32,7 @@ const ED_NAV_ITEMS: NavItem[] = [
   { title: 'Email', href: '/email', icon: 'mail', roles: ['ED'] },
   { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['ED'] },
   { title: 'Reports', href: '/reports', icon: 'summarize', roles: ['ED'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['ED'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['ED'] },
 ];
 
 const COMPANY_ADMIN_NAV_ITEMS: NavItem[] = [
@@ -44,7 +44,7 @@ const COMPANY_ADMIN_NAV_ITEMS: NavItem[] = [
   { title: 'Documents', href: '/documents', icon: 'folder', roles: ['COMPANY_ADMIN'] },
   { title: 'Feed', href: '/feed', icon: 'feed', roles: ['COMPANY_ADMIN'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['COMPANY_ADMIN'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['COMPANY_ADMIN'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['COMPANY_ADMIN'] },
 ];
 
 // The System Administrator owns the platform and can reach EVERY module.
@@ -71,7 +71,7 @@ const SYS_ADMIN_NAV_ITEMS: NavItem[] = [
   { title: 'Feed', href: '/feed', icon: 'feed', roles: ['SYS_ADMIN'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['SYS_ADMIN'] },
   { title: 'AI Assistant', href: '/ai-assistant', icon: 'smart_toy', roles: ['SYS_ADMIN'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['SYS_ADMIN'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['SYS_ADMIN'] },
 ];
 
 const FINANCE_NAV_ITEMS: NavItem[] = [
@@ -81,7 +81,7 @@ const FINANCE_NAV_ITEMS: NavItem[] = [
   { title: 'My Attendance', href: '/attendance', icon: 'schedule', roles: ['FINANCE'] },
   { title: 'Feed', href: '/feed', icon: 'feed', roles: ['FINANCE'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['FINANCE'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['FINANCE'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['FINANCE'] },
 ];
 
 const GRANT_WRITER_NAV_ITEMS: NavItem[] = [
@@ -92,7 +92,7 @@ const GRANT_WRITER_NAV_ITEMS: NavItem[] = [
   { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['GRANT_WRITER', 'GRANTS_MANAGER'] },
   { title: 'Feed', href: '/feed', icon: 'feed', roles: ['GRANT_WRITER', 'GRANTS_MANAGER'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['GRANT_WRITER', 'GRANTS_MANAGER'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['GRANT_WRITER', 'GRANTS_MANAGER'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['GRANT_WRITER', 'GRANTS_MANAGER'] },
 ];
 
 const INNOVATOR_NAV_ITEMS: NavItem[] = [
@@ -102,7 +102,7 @@ const INNOVATOR_NAV_ITEMS: NavItem[] = [
   { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['INNOVATOR'] },
   { title: 'Feed', href: '/feed', icon: 'feed', roles: ['INNOVATOR'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['INNOVATOR'] },
-  { title: 'Settings', href: '/settings', icon: 'settings', roles: ['INNOVATOR'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['INNOVATOR'] },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
