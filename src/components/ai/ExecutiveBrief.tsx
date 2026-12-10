@@ -7,12 +7,14 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { executiveBrief, answerQuery } from '@/lib/aiEngine';
+import { useLiveData } from '@/lib/useLiveData';
 
 export function ExecutiveBrief() {
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
 
+  useLiveData(); // rebuild the brief whenever grants or other records change
   const brief = executiveBrief();
   const severity = brief.severity;
 
