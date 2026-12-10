@@ -24,7 +24,7 @@ name: Deploy to Vercel (Production)
 
 on:
   push:
-    branches: [main]
+    branches: [main, main-production]
   workflow_dispatch:
     inputs:
       environment:
