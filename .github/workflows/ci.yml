@@ -13,9 +13,9 @@ name: CI - Build & Verify
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, main-production]
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, main-production]
 
 # One run per branch/PR; superseded runs are cancelled to save minutes.
 concurrency:
