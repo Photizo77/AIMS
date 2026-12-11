@@ -1253,11 +1253,11 @@ function SysAdminDashboard() {
           <p className="text-2xl font-extrabold text-slate-900 mt-1">{managedUsers.filter((u) => u.mfaEnabled).length}/{managedUsers.length}</p>
           <p className="text-[10px] text-slate-400 mt-0.5">accounts with two-factor enabled</p>
         </div>
-        <button onClick={() => navigate('/settings')} className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-mint p-4 shadow-sm hover:shadow-md transition-shadow">
+        <div className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-mint p-4 shadow-sm">
           <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">Data Vault Exports<span className="material-symbols-outlined text-aims-navy text-[15px]">database</span></p>
           <p className="text-2xl font-extrabold text-slate-900 mt-1">{financeService.getExportLog().length}</p>
           <p className="text-[10px] text-slate-400 mt-0.5">backups & exports recorded this session</p>
-        </button>
+        </div>
       </div>
 
       {/* AI insight strip — compact, immediately after the stats */}

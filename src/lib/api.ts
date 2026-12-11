@@ -125,6 +125,18 @@ export async function apiMe(): Promise<ApiResult<ApiUser>> {
   return res;
 }
 
+// ── My Account: edit your own profile / password ──
+/** Save your own name and/or profile picture (data URL; null removes it). */
+export async function apiUpdateProfile(patch: { name?: string; avatarUrl?: string | null }): Promise<ApiResult<ApiUser>> {
+  const res = await apiRequest<{ user: ApiUser }>('/auth/me', { method: 'PATCH', body: patch, auth: true });
+  if (res.ok) return { ok: true, status: res.status, data: res.data.user };
+  return res;
+}
+
+export function apiChangePassword(currentPassword: string, newPassword: string): Promise<ApiResult<unknown>> {
+  return apiRequest('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword }, auth: true });
+}
+
 // ── HR onboarding: real account provisioning (admin routes) ──
 export interface ProvisionResult {
   user: ApiUser;

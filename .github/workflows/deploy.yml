@@ -6,8 +6,9 @@ name: Deploy to Vercel (Production)
 #   dev  → testing. Vercel builds a PREVIEW deployment for every push; the
 #          preview job below mirrors that through the CLI when credentials
 #          exist. Nothing here touches production.
-#   main → production. PRs from dev are merged into main, and this workflow
-#          promotes the build to the production domain.
+#   main-production → production. Tested work from dev is merged into
+#          main-production, and this workflow promotes the build to the
+#          production domain. (main is no longer a production branch.)
 #
 # Credentials are optional by design: without them this workflow records a
 # notice and exits green (Vercel's native Git integration still publishes the
@@ -19,12 +20,12 @@ name: Deploy to Vercel (Production)
 #   VERCEL_PROJECT_ID `vercel projects ls`, or projectId in .vercel/project.json
 #
 # IMPORTANT (one click in Vercel): the project's *Production Branch* must be
-# `main`. If you rename production to another branch, also change the trigger
-# list below and Vercel → Project → Settings → Git → Production Branch.
+# `main-production`. If you rename production to another branch, also change the
+# trigger list below and Vercel → Project → Settings → Git → Production Branch.
 
 on:
   push:
-    branches: [main, main-production]
+    branches: [main-production]
   workflow_dispatch:
     inputs:
       environment:
@@ -70,7 +71,7 @@ jobs:
               echo "| \`VERCEL_ORG_ID\` | \`vercel teams ls\` |"
               echo "| \`VERCEL_PROJECT_ID\` | \`vercel projects ls\` / \`.vercel/project.json\` |"
               echo ""
-              echo "Production is still published by Vercel's native Git integration when \`dev\` is merged into \`main\`;"
+              echo "Production is still published by Vercel's native Git integration when \`dev\` is merged into \`main-production\`;"
               echo "this job takes over the promotion once the secrets are present."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::notice title=Deploy skipped::Vercel secrets are not set — production continues via the Vercel Git integration."

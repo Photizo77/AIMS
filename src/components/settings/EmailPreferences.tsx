@@ -1,5 +1,5 @@
 // src/components/settings/EmailPreferences.tsx
-// Email settings saved on the AIMS server. Approval, account and security
+// Email settings saved on the AIMS server (the page provides the card and heading). Approval, account and security
 // emails always send; reminders and weekly digests can be turned off.
 
 import { useEffect, useState } from 'react';
@@ -41,35 +41,31 @@ export function EmailPreferences() {
     }
   };
 
+  if (!connected) {
+    return <p className="text-sm text-slate-500">Sign in to the AIMS server to manage email settings.</p>;
+  }
+  if (!prefs) return <p className="text-sm text-slate-500">Loading…</p>;
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
-      <h2 className="text-base font-bold text-slate-900 mb-1">Email notifications</h2>
-      <p className="text-xs text-slate-500 mb-4">
-        Approval requests, decisions on your requests, and account or security emails always send.
-      </p>
-      {!connected ? (
-        <p className="text-sm text-slate-500">Sign in to the AIMS server to manage email settings.</p>
-      ) : !prefs ? (
-        <p className="text-sm text-slate-500">Loading…</p>
-      ) : (
-        <div className="space-y-3">
-          {OPTIONS.map((o) => (
-            <label key={o.key} className="flex items-center justify-between gap-4 p-3 bg-slate-50 rounded-lg cursor-pointer hover:bg-slate-100 transition-colors">
-              <span>
-                <span className="block text-sm font-medium text-slate-700">{o.label}</span>
-                <span className="block text-xs text-slate-500">{o.hint}</span>
-              </span>
-              <input
-                type="checkbox"
-                checked={prefs[o.key]}
-                disabled={saving}
-                onChange={() => toggle(o.key)}
-                className="w-4 h-4 rounded border-slate-300 text-aims-green focus:ring-aims-green"
-              />
-            </label>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col gap-3">
+      {OPTIONS.map((o) => (
+        <label
+          key={o.key}
+          className="flex items-center justify-between gap-4 min-h-[52px] px-4 py-2 bg-slate-50 border border-slate-100 rounded-[10px] cursor-pointer hover:bg-slate-100 transition-colors"
+        >
+          <span>
+            <span className="block text-sm font-medium text-slate-700">{o.label}</span>
+            <span className="block text-xs text-slate-500">{o.hint}</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={prefs[o.key]}
+            disabled={saving}
+            onChange={() => toggle(o.key)}
+            className="w-[18px] h-[18px] accent-aims-green"
+          />
+        </label>
+      ))}
     </div>
   );
 }

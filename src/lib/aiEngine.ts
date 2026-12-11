@@ -15,7 +15,7 @@
 import { grantService } from '@/services/grantService';
 import { innovationService } from '@/services/innovationService';
 import { financeService } from '@/services/financeService';
-import { LIVE_OPPORTUNITIES } from '@/data/grantTracker';
+import { attendanceGet } from '@/services/attendanceService';
 import { ORG_KNOWLEDGE } from '@/data/orgKnowledge';
 import { functionHeaders } from '@/lib/api';
 
@@ -82,27 +82,80 @@ export function grantRiskScore(grantId: string): { score: number; label: string;
 }
 
 /** Funder matching — suggests open opportunities aligned with ARDHI pillars */
-export function funderMatches(): AiInsight[] {
-  return LIVE_OPPORTUNITIES.filter((o) => o.eligibilityStatus === 'Eligible now' || o.eligibilityStatus === 'Eligible with partners')
-    .map((o) => {
-      const hay = `${o.title} ${o.alignment} ${o.funder}`.toLowerCase();
-      let hits = 0;
-      for (const kw of ['agriculture', 'waste', 'land', 'health', 'disaster', 'innovation', 'digital', 'climate', 'research']) {
-        if (hay.includes(kw)) hits += 1;
-      }
-      return { o, hits };
-    })
-    .filter((x) => x.hits > 0)
-    .sort((a, b) => b.hits - a.hits)
-    .slice(0, 3)
-    .map(({ o }) => ({
-      id: `fm-${o.id}`,
-      module: 'grants' as const,
-      severity: 'success' as const,
-      title: `Funder match: ${o.id} — ${o.title}`,
-      detail: `Aligns with our pillars (${o.alignment.split('.')[0]}). Eligibility: ${o.eligibilityStatus}. Deadline: ${o.deadline}.`,
-      action: 'Open opportunity',
-    }));
+const OPEN_STAGES = ['identified', 'drafting'];
+const shortTitle = (t: string) => t.split(' ').slice(0, 5).join(' ');
+const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${n}`);
+const msUntil = (d: string) => new Date(d).getTime() - Date.now();
+
+/**
+ * Grant insights computed only from the grants the team has uploaded, so they
+ * change as soon as a grant is added, moved between stages or closed. Nothing
+ * here comes from a fixed list: with no grants, it says so.
+ */
+export function grantPipelineInsights(): AiInsight[] {
+  const grants = grantService.getAllGrants();
+  if (grants.length === 0) {
+    return [{ id: 'gp-empty', module: 'grants', severity: 'info', title: 'No grants uploaded yet', detail: 'Insights appear here as soon as your team adds a grant.' }];
+  }
+
+  const out: AiInsight[] = [];
+  const open = grants.filter((g) => OPEN_STAGES.includes(g.stage));
+  const missed = open.filter((g) => g.deadline && msUntil(g.deadline) < 0);
+  const dueSoon = open
+    .filter((g) => g.deadline && msUntil(g.deadline) >= 0 && daysUntil(g.deadline) <= 14)
+    .sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const overdueTasks = open.flatMap((g) =>
+    g.milestones.filter((m) => !m.completed && m.dueDate && msUntil(m.dueDate) < 0).map((m) => ({ g, m }))
+  );
+  const pending = grants.filter((g) => g.stage === 'submitted' || g.stage === 'under_review');
+  const awarded = grants.filter((g) => g.stage === 'awarded');
+  const decided = awarded.length + grants.filter((g) => g.stage === 'declined').length;
+
+  if (missed.length > 0) {
+    out.push({
+      id: 'gp-missed', module: 'grants', severity: 'critical',
+      title: `${missed.length} grant deadline(s) passed before submission`,
+      detail: `${missed.slice(0, 2).map((g) => shortTitle(g.title)).join('; ')} — submit, or close them as declined.`,
+    });
+  }
+  if (dueSoon.length > 0) {
+    out.push({
+      id: 'gp-due', module: 'grants', severity: 'warning',
+      title: `${dueSoon.length} grant(s) due within 14 days`,
+      detail: dueSoon.slice(0, 3).map((g) => `${shortTitle(g.title)} (${daysUntil(g.deadline)}d)`).join('; '),
+    });
+  }
+  if (overdueTasks.length > 0) {
+    out.push({
+      id: 'gp-tasks', module: 'grants', severity: 'warning',
+      title: `${overdueTasks.length} overdue proposal task(s)`,
+      detail: overdueTasks.slice(0, 2).map(({ g, m }) => `${m.title} — ${shortTitle(g.title)}`).join('; '),
+    });
+  }
+  if (pending.length > 0) {
+    out.push({
+      id: 'gp-pending', module: 'grants', severity: 'info',
+      title: `${pending.length} proposal(s) awaiting a funder decision`,
+      detail: `${money(pending.reduce((s, g) => s + (g.amountRequested || 0), 0))} requested in total`,
+    });
+  }
+  if (decided > 0) {
+    out.push({
+      id: 'gp-wins', module: 'grants', severity: awarded.length > 0 ? 'success' : 'info',
+      title: `Win rate ${Math.round((awarded.length / decided) * 100)}% (${awarded.length} of ${decided} decided)`,
+      detail: awarded.length > 0
+        ? `${money(awarded.reduce((s, g) => s + (g.amountAwarded ?? g.amountRequested ?? 0), 0))} awarded so far`
+        : 'No awards recorded yet',
+    });
+  }
+  if (out.length === 0) {
+    out.push({
+      id: 'gp-clear', module: 'grants', severity: 'success',
+      title: 'Grant pipeline is on track',
+      detail: `${open.length} grant(s) in preparation, none due within 14 days`,
+    });
+  }
+  return out;
 }
 
 /** AI-assisted proposal drafting (template core; LLM-enhanced when available) */
@@ -424,7 +477,11 @@ export function executiveBrief(): { date: string; lines: string[]; severity: AiS
   if (dueSoon.length > 0) lines.push(`${dueSoon.length} grant(s) due within 7 days: ${dueSoon.map((g) => g.title.split(' ').slice(0, 3).join(' ')).join(', ')}.`);
   else lines.push('No grant deadlines within the next 7 days.');
   if (stalled.length > 0) lines.push(`${stalled.length} innovation(s) stalled in stage (${stalled.map((p) => p.title.split(' ')[0]).join(', ')}).`);
-  lines.push(`Cash reserves: ${forecast.monthsOfRunway} months of runway — ${forecast.gapWarning ? 'gap warning flagged' : 'healthy'}.`);
+  const income = financeService.totalIncome();
+  const expense = financeService.totalExpense();
+  if (income > 0 || expense > 0) {
+    lines.push(`Finance: ${money(expense)} spent against ${money(income)} income recorded${forecast.gapWarning ? ' — spending is above income' : ''}.`);
+  }
   lines.push(`Team morale: ${morale.morale}.`);
   const flags = flagCount();
   if (flags > 0) lines.push(`${flags} open CD flag(s) awaiting ED action.`);
@@ -480,12 +537,17 @@ export function answerQuery(query: string): string {
 
   // "cash" / "reserves" / "runway"
   if (q.includes('cash') || q.includes('reserve') || q.includes('runway') || q.includes('liquid')) {
-    return `Cash position: ${forecast.monthsOfRunway} months of runway. ${forecast.detail}`;
+    const income = financeService.totalIncome();
+    const expense = financeService.totalExpense();
+    if (income === 0 && expense === 0) return 'No income or expenditure has been recorded yet, so there is no cash picture to report.';
+    return `Recorded so far: ${money(income)} income and ${money(expense)} expenditure (net ${money(income - expense)}). AIMS does not hold a bank balance, so it cannot work out months of runway.${forecast.gapWarning ? ' Spending is running above income.' : ''}`;
   }
 
   // "attendance"
   if (q.includes('attendance') || q.includes('present')) {
-    return 'Attendance today: 128/142 present, 9 late, 5 absent, 9 on leave, 5 geofence failures.';
+    const c = attendanceGet.counts();
+    if (c.total === 0) return 'No attendance has been recorded today.';
+    return `Attendance today: ${c.physical + c.remote}/${c.total} present (${c.physical} in office, ${c.remote} remote), ${c.lateToday} late, ${c.absent} absent, ${c.leave} on leave.`;
   }
 
   // default: executive brief

@@ -8,7 +8,7 @@
 import { AIPanel } from '@/components/ai/AIPanel';
 import { useLiveData } from '@/lib/useLiveData';
 import {
-  cashFlowForecast, contractRenewalAdvice, funderMatches, pipelineTrendSummary,
+  cashFlowForecast, contractRenewalAdvice, grantPipelineInsights, pipelineTrendSummary,
   sentimentSummary, type AiInsight,
 } from '@/lib/aiEngine';
 import { grantService } from '@/services/grantService';
@@ -44,13 +44,28 @@ function buildInsights(scope: InsightScope): AiInsight[] {
       ? { id: 'g-due', module: 'grants', severity: 'warning', title: `${dueSoon.length} grant deadline(s) within 7 days`, detail: dueSoon.slice(0, 2).map((g) => g.title.split(' ').slice(0, 4).join(' ')).join('; ') }
       : { id: 'g-clear', module: 'grants', severity: 'success', title: 'No grant deadlines inside 7 days', detail: `${openGrants.length} proposal(s) active in the pipeline` };
 
+  // Real recorded totals only — AIMS holds no bank balance, so no runway figure.
+  const spendInsight = (id: string): AiInsight => {
+    const income = financeService.totalIncome();
+    const expense = financeService.totalExpense();
+    if (income === 0 && expense === 0) {
+      return { id, module: 'finance', severity: 'info', title: 'No income or spending recorded yet', detail: 'Finance insights appear once records are added.' };
+    }
+    const pct = income > 0 ? Math.round((expense / income) * 100) : null;
+    return {
+      id, module: 'finance', severity: forecast.gapWarning ? 'warning' : 'success',
+      title: pct !== null ? `Spending is ${pct}% of income recorded` : 'Spending recorded with no income yet',
+      detail: forecast.gapWarning ? 'Expenditure is running above income.' : 'Income covers recorded spending.',
+    };
+  };
+
   switch (scope) {
     case 'exec':
       out.push(grantsInsight());
       out.push(stalled.length > 0
         ? { id: 'p-stall', module: 'innovations', severity: 'warning', title: `${stalled.length} innovation(s) stalled in stage`, detail: stalled.slice(0, 2).map((p) => `${p.title} (${p.daysInStage}d)`).join('; ') }
         : { id: 'p-ok', module: 'innovations', severity: 'success', title: 'Innovation pipeline is moving', detail: `${projects.length} project(s) executing without stalls` });
-      out.push({ id: 'c-run', module: 'finance', severity: forecast.gapWarning ? 'warning' : 'success', title: `${forecast.monthsOfRunway} months of cash runway`, detail: forecast.gapWarning ? 'Burn is above inflow — new disbursements needed.' : 'Burn is below inflow — cash position is sustainable.' });
+      out.push(spendInsight('c-spend'));
       break;
     case 'admin':
       out.push(pendingForms.length > 0
@@ -68,11 +83,10 @@ function buildInsights(scope: InsightScope): AiInsight[] {
       out.push(hotBudgets.length > 0
         ? { id: 'f-bud', module: 'finance', severity: 'warning', title: `${hotBudgets.length} department(s) above 90% budget`, detail: hotBudgets.slice(0, 2).map((b) => `${b.dept} ${Math.round((b.actual / Math.max(1, b.budget)) * 100)}%`).join(' · ') }
         : { id: 'f-bud-ok', module: 'finance', severity: 'success', title: 'Budgets inside the healthy range', detail: `${budgets.length} department budget(s) tracked` });
-      out.push({ id: 'f-run', module: 'finance', severity: forecast.gapWarning ? 'warning' : 'success', title: `Cash runway: ${forecast.monthsOfRunway} months`, detail: forecast.gapWarning ? 'Expenditure is outpacing income.' : 'Income covers current burn.' });
+      out.push(spendInsight('f-spend'));
       break;
     case 'grants':
-      out.push(grantsInsight());
-      out.push(...funderMatches().slice(0, 2));
+      out.push(...grantPipelineInsights().slice(0, COMPACT_LIMIT));
       break;
     case 'innovations':
       out.push(...pipelineTrendSummary().slice(0, 3));

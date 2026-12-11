@@ -6,8 +6,9 @@ name: CI - Build & Verify
 #   dev   → integration / testing branch. Every change lands here first. CI runs
 #           on each push and Vercel builds a Preview deployment for it — a live
 #           URL you can test before anything reaches production.
-#   main  → production. Only updated by merging dev into it. CI runs here too,
-#           and "Deploy to Vercel (Production)" ships it.
+#   main-production → production. Only updated by merging dev into it. CI runs
+#           here too, and "Deploy to Vercel (Production)" ships it.
+#   main  → no longer deploys to production; CI still checks it.
 #
 # Also runs on every pull request into either branch.
 

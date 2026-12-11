@@ -15,6 +15,7 @@ import {
   apiLogin,
   apiLogout,
   apiMe,
+  apiUpdateProfile,
   getCachedUser,
   getToken,
   setCachedUser,
@@ -55,6 +56,8 @@ interface AuthContextType {
   logout: () => void;
   getRoleLabel: (role: Role) => string;
   updateAvatar: (url: string) => void;
+  /** Save your own name / picture — to the server when signed in through it. */
+  updateProfile: (patch: { name?: string; avatarUrl?: string | null }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 /** Map a backend user to the frontend User shape (defensive on status). */
@@ -275,6 +278,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const getRoleLabel = (role: Role) => ROLE_LABELS[role];
   const updateAvatar = (url: string) => { if (user) setUser({ ...user, avatarUrl: url }); };
 
+  const updateProfile = async (patch: { name?: string; avatarUrl?: string | null }) => {
+    if (!user) return { ok: false, error: 'Not signed in' };
+    if (authMode === 'api' && apiEnabled && getToken()) {
+      const res = await apiUpdateProfile(patch);
+      if (!res.ok) return { ok: false, error: res.error };
+      setCachedUser(res.data);
+      setUser((u) => (u ? { ...u, name: res.data.name, avatarUrl: res.data.avatarUrl ?? undefined } : u));
+      return { ok: true };
+    }
+    // Local/demo session: keep the change in this browser only
+    setUser({
+      ...user,
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl ?? undefined } : {}),
+    });
+    return { ok: true };
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -285,6 +306,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         getRoleLabel,
         updateAvatar,
+        updateProfile,
       }}
     >
       {children}

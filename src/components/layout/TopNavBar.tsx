@@ -1,5 +1,5 @@
 // src/components/layout/TopNavBar.tsx
-import { useState, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArdhiLogo } from './ArdhiLogo';
 import { NotificationBell } from './NotificationBell';
@@ -8,22 +8,14 @@ import { useAuth } from '@/context/AuthContext';
 
 export function TopNavBar() {
   const navigate = useNavigate();
-  const { user, logout, updateAvatar } = useAuth();
+  const { user, logout } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
   const [imgError, setImgError] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // A new picture saved on My Account gets a fresh chance to load
+  useEffect(() => { setImgError(false); }, [user?.avatarUrl]);
 
   const handleLogout = () => { logout(); navigate('/login', { replace: true }); };
-
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file && file.size <= 2 * 1024 * 1024) {
-      const reader = new FileReader();
-      reader.onloadend = () => { updateAvatar(reader.result as string); setImgError(false); };
-      reader.readAsDataURL(file);
-    }
-    setShowMenu(false);
-  };
 
   return (
     <header className="fixed top-0 left-0 right-0 h-16 bg-white border-b border-slate-200 z-50 flex items-center px-3 sm:px-6 shadow-sm">
@@ -61,11 +53,8 @@ export function TopNavBar() {
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
                 <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-lg border border-slate-200 shadow-lg z-20 overflow-hidden">
-                  <button onClick={() => fileInputRef.current?.click()} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px]">photo_camera</span>Upload Photo
-                  </button>
-                  <button onClick={() => { navigate('/settings'); setShowMenu(false); }} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[18px]">settings</span>Settings
+                  <button onClick={() => { navigate('/settings'); setShowMenu(false); }} className="w-full text-left px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[18px]">account_circle</span>Profile
                   </button>
                   <button onClick={handleLogout} className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 border-t border-slate-100">
                     <span className="material-symbols-outlined text-[18px]">logout</span>Sign Out
@@ -73,7 +62,6 @@ export function TopNavBar() {
                 </div>
               </>
             )}
-            <input type="file" ref={fileInputRef} onChange={handlePhotoUpload} accept="image/*" className="hidden" />
           </div>
         )}
       </div>
