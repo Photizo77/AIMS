@@ -433,11 +433,9 @@ export function executiveBrief(): { date: string; lines: string[]; severity: AiS
   return { date: new Date().toISOString().slice(0, 10), lines, severity };
 }
 
+// Not wired yet: importing flagService here would create an import cycle.
 function flagCount(): number {
-  try {
-    // avoid importing flagService to prevent cycles — count is derived statically in the brief
-    return 0;
-  } catch { return 0; }
+  return 0;
 }
 
 /** Natural-language querying over system data (ED/CD "Ask the AI") */

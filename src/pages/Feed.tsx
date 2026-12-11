@@ -178,8 +178,16 @@ function roleColor(role: string): string {
   return 'bg-aims-green';
 }
 
+type FeedUser = NonNullable<ReturnType<typeof useAuth>['user']>;
+
+/** Hooks below must run in the same order on every render, so the signed-out case returns before FeedInner mounts. */
 export function Feed() {
   const { user } = useAuth();
+  if (!user) return null;
+  return <FeedInner user={user} />;
+}
+
+function FeedInner({ user }: { user: FeedUser }) {
   const { showToast, addNotification } = useNotifications();
   const messages = useFeedMessages();
   const [activeChannel, setActiveChannel] = useState<string>('general');
@@ -192,8 +200,6 @@ export function Feed() {
   const [editText, setEditText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  if (!user) return null;
 
   const access = channelAccessFor(user.role);
   const accessibleChannels = CHANNELS.map((ch, i) => ({ ...ch, access: access[i] })).filter((c) => c.access);

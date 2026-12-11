@@ -13,6 +13,7 @@ import { STAFF_ROSTER } from '@/data/roster';
 import { userOpsGet } from '@/services/userOpsService';
 import { apiEnabled } from '@/lib/api';
 import { PageHero } from '@/components/ui/PageHero';
+import { EmailPreferences } from '@/components/settings/EmailPreferences';
 
 export function Settings() {
   const { user, updateAvatar } = useAuth();
@@ -165,23 +166,8 @@ export function Settings() {
         </div>
       </div>
 
-      {/* NOTIFICATION PREFERENCES */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
-        <h2 className="text-base font-bold text-slate-900 mb-4">Notification Preferences</h2>
-        <div className="space-y-3">
-          {[
-            { label: 'Email notifications for approvals', defaultChecked: true },
-            { label: 'Grant deadline reminders', defaultChecked: true },
-            { label: 'Feed post notifications', defaultChecked: false },
-            { label: 'System maintenance alerts', defaultChecked: true },
-          ].map((pref, i) => (
-            <label key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg cursor-pointer hover:bg-slate-100 transition-colors">
-              <span className="text-sm font-medium text-slate-700">{pref.label}</span>
-              <input type="checkbox" defaultChecked={pref.defaultChecked} className="w-4 h-4 rounded border-slate-300 text-aims-green focus:ring-aims-green" />
-            </label>
-          ))}
-        </div>
-      </div>
+      {/* EMAIL NOTIFICATIONS (saved on the server) */}
+      <EmailPreferences />
 
       {/* DATA VAULT — backup & restore */}
       <div className="bg-white rounded-xl border border-slate-200 p-6">

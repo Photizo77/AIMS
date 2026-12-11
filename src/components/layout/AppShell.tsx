@@ -1,6 +1,7 @@
 // src/components/layout/AppShell.tsx
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { TopNavBar } from './TopNavBar';
 import { SideNavBar } from './SideNavBar';
 import { Toaster } from '@/components/ui/Toaster';
@@ -13,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { armFlashSync, flashAllSystemData } from '@/lib/storage';
 
 export function AppShell() {
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Boot-time wiring: cross-tab flash sync, a browser-console flash hook and a
@@ -67,7 +69,9 @@ export function AppShell() {
 
       <main className={cn('pt-16 min-h-screen transition-all', 'md:pl-64')}>
         <div className="p-6 max-w-[1440px] mx-auto">
-          <Outlet />
+          <ErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
 

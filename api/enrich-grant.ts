@@ -14,6 +14,7 @@
 
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain-JS helper shared by the Vercel functions
 import { requireAimsUser, rateLimit } from './_auth.js';
 
@@ -148,13 +149,14 @@ async function runExtraction(text: string): Promise<{ grant: Record<string, unkn
   if (anthropicKey) {
     const anthropic = new Anthropic({ apiKey: anthropicKey });
     const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 4096,
+      model: 'claude-sonnet-5-5',
+      max_tokens: 16000,
       system: STRICT_SYSTEM_PROMPT,
       messages: [{ role: 'user', content: `Grant page text (markdown):\n\n${text}` }],
     });
-    const content = response.content.map((c) => ('text' in c ? c.text : '')).join('');
-    return { grant: cleanJson(content), provider: 'claude-sonnet-4-20250514' };
+    if (response.stop_reason === 'refusal') throw new Error('The model declined to read this page.');
+    const content = response.content.map((c) => (c.type === 'text' ? c.text : '')).join('');
+    return { grant: cleanJson(content), provider: 'claude-sonnet-5-5' };
   }
 
   if (openaiKey) {

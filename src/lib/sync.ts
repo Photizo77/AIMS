@@ -118,19 +118,34 @@ function setMeta(name: string, entry: SyncMetaEntry): void {
 }
 
 // ── Local helpers ──
-export function localRecords(name: string): unknown[] | null {
-  const raw = loadJSON<unknown[] | null>(storageKeyFor(name), null);
-  return Array.isArray(raw) ? raw : null;
+/**
+ * A synced domain is either a list of records or one JSON object
+ * (e.g. aims_leave = { requests, balances }, aims_finance = { income, ... }).
+ */
+export type CollectionData = unknown[] | Record<string, unknown>;
+
+export function isCollectionData(v: unknown): v is CollectionData {
+  return Array.isArray(v) || (v !== null && typeof v === 'object');
 }
 
-function writeLocal(name: string, records: unknown[]): void {
+function hasContent(v: CollectionData | null): boolean {
+  if (!v) return false;
+  return Array.isArray(v) ? v.length > 0 : Object.keys(v).length > 0;
+}
+
+export function localRecords(name: string): CollectionData | null {
+  const raw = loadJSON<unknown>(storageKeyFor(name), null);
+  return isCollectionData(raw) ? raw : null;
+}
+
+function writeLocal(name: string, records: CollectionData): void {
   try { localStorage.setItem(storageKeyFor(name), JSON.stringify(records)); } catch { /* ignore */ }
   try { window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: { key: storageKeyFor(name) } })); } catch { /* ignore */ }
 }
 
 const inFlight = new Set<string>();
 const debounce: Record<string, ReturnType<typeof setTimeout>> = {};
-const pending: Record<string, unknown[]> = {};
+const pending: Record<string, CollectionData> = {};
 
 // Pushes are held back until the initial pull for this page load finished.
 // Before that, local data may be an empty/default copy (fresh browser, after
@@ -156,7 +171,7 @@ export interface PushOutcome {
 /** PUT the whole collection (atomic replace) with optimistic concurrency. */
 export async function pushRecords(
   name: string,
-  records: unknown[],
+  records: CollectionData,
   opts: { force?: boolean } = {}
 ): Promise<PushOutcome> {
   const base: PushOutcome = { name, ok: false };
@@ -166,7 +181,7 @@ export async function pushRecords(
   inFlight.add(name);
   try {
     const entry = metaFor(name);
-    const res = await apiRequest<{ name: string; records: unknown[]; updatedAt: string }>(
+    const res = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(
       `/collections/${encodeURIComponent(storageKeyFor(name))}`,
       {
         method: 'PUT',
@@ -206,7 +221,7 @@ export async function pushRecords(
 }
 
 /** Debounced push triggered by saveJSON events (ignored until the initial pull is done). */
-export function queuePush(name: string, records: unknown[]): void {
+export function queuePush(name: string, records: CollectionData): void {
   if (!syncReady || !verified.has(name)) return;
   pending[name] = records;
   if (debounce[name]) clearTimeout(debounce[name]);
@@ -238,7 +253,7 @@ export interface PullOutcome { name: string; pulled: boolean; error?: string; }
 /** Pull one domain from the server (404 = no copy yet → not pulled). */
 export async function pullDomain(name: string): Promise<PullOutcome> {
   if (!apiEnabled || !getToken()) return { name, pulled: false, error: 'Not connected' };
-  const res = await apiRequest<{ name: string; records: unknown[]; updatedAt: string }>(
+  const res = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(
     `/collections/${encodeURIComponent(storageKeyFor(name))}`,
     { auth: true }
   );
@@ -283,12 +298,12 @@ export async function initialSync(extraNames: string[] = []): Promise<InitialSyn
   const names = [...SYNCABLE_NAMES.filter((n) => isSyncEnabled(n)), ...extraNames];
   await Promise.all(names.map(async (name) => {
     const key = storageKeyFor(name);
-    const res = await apiRequest<{ name: string; records: unknown[]; updatedAt: string }>(
+    const res = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(
       `/collections/${encodeURIComponent(key)}`,
       { auth: true }
     );
     if (res.ok) {
-      const server = Array.isArray(res.data.records) ? res.data.records : [];
+      const server: CollectionData = isCollectionData(res.data.records) ? res.data.records : [];
       const local = localRecords(name);
       if (JSON.stringify(local ?? []) !== JSON.stringify(server)) {
         writeLocal(name, server);
@@ -308,8 +323,8 @@ export async function initialSync(extraNames: string[] = []): Promise<InitialSyn
         }
         return;
       }
-      if (local && local.length > 0) {
-        const pushed = await pushRecords(name, local);
+      if (hasContent(local)) {
+        const pushed = await pushRecords(name, local as CollectionData);
         if (pushed.ok) out.uploaded.push(name);
         else out.errors.push(`${name}: ${pushed.error ?? 'upload failed'}`);
       }

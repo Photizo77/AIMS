@@ -216,7 +216,9 @@ export function LoginMFA() {
                       <label htmlFor="passwordInput" className="text-[14px] leading-5 font-semibold text-login-on-surface">Password</label>
                       <button
                         type="button"
-                        onClick={() => showToast({ title: 'Password reset', message: 'Ask the Company Administrator to reset your credential in User Management → Actions → Reset credential.', type: 'info' })}
+                        onClick={() => apiEnabled
+                          ? navigate('/forgot-password')
+                          : showToast({ title: 'Password reset', message: 'Ask the Company Administrator to reset your credential in User Management → Actions → Reset credential.', type: 'info' })}
                         className="text-[12px] leading-4 font-semibold text-login-primary hover:underline transition-all"
                       >
                         Forgot password?

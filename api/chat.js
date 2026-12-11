@@ -10,6 +10,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { requireAimsUser, rateLimit } from './_auth.js';
 
+const ALLOWED_MODELS = new Set(['claude-sonnet-5-5', 'claude-haiku-5-5', 'gpt-4o-mini', 'deepseek-chat', 'qwen-plus']);
+const LEGACY_MODELS = { 'claude-sonnet-4-20250514': 'claude-sonnet-5-5' };
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method Not Allowed' });
@@ -22,10 +25,18 @@ export default async function handler(req, res) {
   if (!rateLimit(res, `chat:${caller.id}`, 30, 60_000)) return;
 
   try {
-    const { messages, model, systemPrompt } = req.body || {};
+    const { messages, systemPrompt } = req.body || {};
+    // Retired model ids saved in browsers are mapped to their current replacement.
+    const model = LEGACY_MODELS[req.body?.model] || req.body?.model;
 
-    if (!messages || !model) {
+    if (!Array.isArray(messages) || !model) {
       res.status(400).json({ error: 'Missing messages or model' });
+      return;
+    }
+    // Callers may only pick from the models the app offers, so nobody can
+    // run up the bill by requesting the most expensive model available.
+    if (!ALLOWED_MODELS.has(model)) {
+      res.status(400).json({ error: 'Model not allowed' });
       return;
     }
 
@@ -36,11 +47,16 @@ export default async function handler(req, res) {
       const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
       const response = await anthropic.messages.create({
         model,
-        max_tokens: 2048,
+        max_tokens: 8000,
         system: systemPrompt || 'You are a helpful grant writing assistant for Ardhi.',
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
       });
-      reply = response.content[0].text;
+      if (response.stop_reason === 'refusal') {
+        res.status(422).json({ error: 'The model declined this request.' });
+        return;
+      }
+      // Current models can return thinking blocks before the text: keep only text.
+      reply = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     }
 
     // ─── OPENAI (ChatGPT) ───

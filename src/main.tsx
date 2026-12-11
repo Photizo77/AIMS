@@ -9,13 +9,16 @@ import './index.css';
 import { App } from './App';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ErrorBoundary>
     <AuthProvider>
       <NotificationProvider>
         <App />
       </NotificationProvider>
     </AuthProvider>
+    </ErrorBoundary>
   </StrictMode>
 );
