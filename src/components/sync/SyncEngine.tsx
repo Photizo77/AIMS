@@ -19,6 +19,7 @@ import {
   isSyncEnabled,
   isSyncReady,
   localRecords,
+  isCollectionData,
   pullDomain,
   initialSync,
   checkRemoteUpdates,
@@ -73,7 +74,7 @@ export function SyncEngine() {
     if (!serverLinked) return;
     const onSave = (e: Event) => {
       const detail = (e as CustomEvent<{ key: string; value: unknown }>).detail;
-      if (!detail || !Array.isArray(detail.value)) return;
+      if (!detail || !isCollectionData(detail.value)) return;
       if (attendanceKey && detail.key === attendanceKey) { queuePush(attendanceKey, detail.value); return; }
       const name = SYNCABLE_NAMES.find((n) => storageKeyFor(n) === detail.key);
       if (!name || !isSyncEnabled(name)) return;

@@ -20,11 +20,11 @@ import {
 } from '@/lib/knowledgeRetrieval';
 import { functionHeaders } from '@/lib/api';
 
-/** Providers supported by the Netlify /api/chat function (keys set in Netlify env vars) */
+/** Providers supported by the /api/chat function (keys set in Vercel env vars) */
 export const ASSISTANT_MODELS: { id: string; label: string; hint: string }[] = [
   { id: 'builtin', label: 'Built-in', hint: 'Local engine — no API key needed' },
   { id: 'deepseek-chat', label: 'DeepSeek', hint: 'DEEPSEEK_API_KEY' },
-  { id: 'claude-sonnet-4-20250514', label: 'Claude', hint: 'ANTHROPIC_API_KEY' },
+  { id: 'claude-sonnet-5-5', label: 'Claude', hint: 'ANTHROPIC_API_KEY' },
   { id: 'gpt-4o-mini', label: 'GPT-4o Mini', hint: 'OPENAI_API_KEY' },
   { id: 'qwen-plus', label: 'Qwen Plus', hint: 'QWEN_API_KEY' },
 ];

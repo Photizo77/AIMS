@@ -6,12 +6,13 @@
 // Reached from the top-bar profile menu and the "My Account" sidebar item.
 // ============================================================
 import { useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { userOpsGet } from '@/services/userOpsService';
 import { apiChangePassword, apiEnabled } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { EmailPreferences } from '@/components/settings/EmailPreferences';
 
 type Tab = 'profile' | 'settings';
 
@@ -235,22 +236,8 @@ export function Settings() {
 
       {tab === 'settings' && (
         <div className="flex flex-col gap-6">
-          <section className={sectionCls}>
-            <SectionHeading title="Notification preferences" hint="Choose what AIMS tells you about." />
-            <div className="flex flex-col gap-3">
-              {[
-                { label: 'Email notifications for approvals', defaultChecked: true },
-                { label: 'Grant deadline reminders', defaultChecked: true },
-                { label: 'Feed post notifications', defaultChecked: false },
-                { label: 'System maintenance alerts', defaultChecked: true },
-              ].map((pref) => (
-                <label key={pref.label} className="flex items-center justify-between gap-4 min-h-[52px] px-4 bg-slate-50 border border-slate-100 rounded-[10px] cursor-pointer hover:bg-slate-100 transition-colors">
-                  <span className="text-sm font-medium text-slate-700">{pref.label}</span>
-                  <input type="checkbox" defaultChecked={pref.defaultChecked} className="w-[18px] h-[18px] accent-aims-green" />
-                </label>
-              ))}
-            </div>
-          </section>
+          {/* Email notifications — saved on the AIMS server */}
+          <EmailPreferences />
 
           <form onSubmit={handleChangePassword} className={sectionCls}>
             <SectionHeading title="Reset password" hint="Use at least 8 characters. You stay signed in on this device after the change." />
@@ -275,7 +262,10 @@ export function Settings() {
                     <span className="material-symbols-outlined text-[16px]">error</span>{pwError}
                   </p>
                 )}
-                <div className="flex justify-end pt-2 border-t border-slate-100">
+                <div className="flex justify-between items-center gap-4 flex-wrap pt-2 border-t border-slate-100">
+                  <Link to="/forgot-password" className="text-[13px] font-semibold text-aims-navy hover:text-aims-green">
+                    Forgot your current password?
+                  </Link>
                   <button type="submit" disabled={savingPw} className="h-11 px-[22px] bg-aims-navy text-white rounded-[10px] text-sm font-bold hover:opacity-90 disabled:opacity-60">
                     {savingPw ? 'Updating…' : 'Update password'}
                   </button>
