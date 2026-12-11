@@ -51,7 +51,7 @@ export function GrantEnrichmentPanel({ onApply, compact }: GrantEnrichmentPanelP
       }
       setEnriched(data.grant);
     } catch {
-      setError('Could not reach the enrichment service. The /api/enrich-grant function must be deployed (Vercel) with an OPENAI_API_KEY or ANTHROPIC_API_KEY.');
+      setError('Could not reach the enrichment service. The /api/enrich-grant function must be deployed (Vercel) with a DEEPSEEK_API_KEY.');
     } finally {
       setIsLoading(false);
     }

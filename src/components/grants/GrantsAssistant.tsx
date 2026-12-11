@@ -24,7 +24,6 @@ import { functionHeaders } from '@/lib/api';
 export const ASSISTANT_MODELS: { id: string; label: string; hint: string }[] = [
   { id: 'builtin', label: 'Built-in', hint: 'Local engine — no API key needed' },
   { id: 'deepseek-chat', label: 'DeepSeek', hint: 'DEEPSEEK_API_KEY' },
-  { id: 'claude-sonnet-5-5', label: 'Claude', hint: 'ANTHROPIC_API_KEY' },
   { id: 'gpt-4o-mini', label: 'GPT-4o Mini', hint: 'OPENAI_API_KEY' },
   { id: 'qwen-plus', label: 'Qwen Plus', hint: 'QWEN_API_KEY' },
 ];
@@ -121,7 +120,7 @@ export function GrantsAssistant() {
   const [messages, setMessages] = useState<AssistantMessage[]>([WELCOME]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [modelId, setModelId] = useState('builtin');
+  const [modelId, setModelId] = useState('deepseek-chat');
   const listRef = useRef<HTMLDivElement>(null);
 
   // ── Draggable floating button — position is user-controlled & persisted ──

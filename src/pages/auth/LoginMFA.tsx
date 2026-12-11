@@ -7,7 +7,7 @@
 // ============================================================
 
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { roleLanding } from '@/config/navigation';
@@ -27,6 +27,8 @@ type Phase = 'idle' | 'authenticating' | 'granted';
 
 export function LoginMFA() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const passwordSet = searchParams.get('passwordSet') === '1';
   const { login } = useAuth();
   const { showToast } = useNotifications();
 
@@ -179,6 +181,13 @@ export function LoginMFA() {
                   <p className="text-[14px] leading-5 text-login-secondary mt-1">Access the Ardhi Internal Management System (AIMS)</p>
                 </div>
 
+                {passwordSet && !error && (
+                  <div role="status" className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                    <span className="material-symbols-outlined text-[18px] text-emerald-700 mt-0.5">check_circle</span>
+                    <p className="text-[13px] leading-[18px] text-emerald-800">Your password is set. Sign in with your new password.</p>
+                  </div>
+                )}
+
                 {error && (
                   <div role="alert" className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#ffdad6] bg-[#ffdad6]/40 px-4 py-3">
                     <span className="material-symbols-outlined text-[18px] text-[#93000a] mt-0.5">error</span>
@@ -276,6 +285,14 @@ export function LoginMFA() {
                     </span>
                   </button>
                 </form>
+
+                {apiEnabled && (
+                  <p className="mt-5 text-center text-[13px] leading-5 text-login-secondary">
+                    New to AIMS?{' '}
+                    <Link to="/activate" className="font-semibold text-login-primary hover:underline">Activate your account</Link>
+                    {' '}with the code from your invitation email.
+                  </p>
+                )}
 
                 {/* Sign-in reference — demo mode only. With a live backend no account
                     or password is advertised on the sign-in screen. */}

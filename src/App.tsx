@@ -10,7 +10,7 @@ import { roleLanding } from '@/config/navigation';
 
 // Auth & Layout
 import { LoginMFA } from '@/pages/auth/LoginMFA';
-import { ForgotPassword, ResetPassword } from '@/pages/auth/PasswordPages';
+import { ActivateAccount, ForgotPassword, ResetPassword } from '@/pages/auth/PasswordPages';
 
 // Core Pages
 import { Dashboard } from '@/pages/Dashboard';
@@ -55,6 +55,7 @@ export function App() {
             <Routes>
               {/* ── Public Route ── */}
               <Route path="/login" element={<LoginMFA />} />
+              <Route path="/activate" element={<ActivateAccount />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password" element={<ResetPassword />} />
 

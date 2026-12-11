@@ -9,7 +9,7 @@
 // 3) Validates/normalises the returned JSON (no hallucinated fields —
 //    anything missing becomes null / "Not specified in source") and
 //    returns the structured grant object.
-// Env keys (Vercel): OPENAI_API_KEY or ANTHROPIC_API_KEY.
+// Env keys (Vercel): DEEPSEEK_API_KEY (used first), else ANTHROPIC_API_KEY or OPENAI_API_KEY.
 // ============================================================
 
 import OpenAI from 'openai';
@@ -143,8 +143,27 @@ async function fetchCleanMarkdown(url: string): Promise<{ text: string } | { err
 }
 
 async function runExtraction(text: string): Promise<{ grant: Record<string, unknown>; provider: string }> {
+  const deepseekKey = process.env.DEEPSEEK_API_KEY;
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
+
+  // DeepSeek first: AIMS runs its AI on DeepSeek. The others are fallbacks only.
+  if (deepseekKey) {
+    const deepseek = new OpenAI({ apiKey: deepseekKey, baseURL: 'https://api.deepseek.com' });
+    const completion = await deepseek.chat.completions.create({
+      model: 'deepseek-chat',
+      temperature: 0,
+      max_tokens: 4096,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: STRICT_SYSTEM_PROMPT },
+        { role: 'user', content: `Grant page text (markdown):\n\n${text}` },
+      ],
+    });
+    const reply = completion.choices[0]?.message?.content ?? '';
+    if (!reply) throw new Error('The model returned an empty response.');
+    return { grant: cleanJson(reply), provider: 'deepseek-chat' };
+  }
 
   if (anthropicKey) {
     const anthropic = new Anthropic({ apiKey: anthropicKey });
@@ -175,7 +194,7 @@ async function runExtraction(text: string): Promise<{ grant: Record<string, unkn
     return { grant: cleanJson(reply), provider: 'gpt-4o-mini' };
   }
 
-  throw new Error('No LLM provider key configured. Set OPENAI_API_KEY or ANTHROPIC_API_KEY in Vercel to use grant enrichment.');
+  throw new Error('No AI provider key configured. Set DEEPSEEK_API_KEY in Vercel to use grant enrichment.');
 }
 
 export default async function handler(req: unknown, res: unknown) {

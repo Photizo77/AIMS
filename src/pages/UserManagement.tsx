@@ -25,6 +25,8 @@ import {
 import { OffboardingTab } from '@/components/admin/OffboardingTab';
 import { openEmployeeOnboarding } from '@/components/hr/EmployeeOnboardingForm';
 import { OnboardStepModal } from '@/components/admin/OnboardStepModal';
+import { ServerUserDirectory } from '@/components/admin/ServerUserDirectory';
+import { apiEnabled } from '@/lib/api';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { PageHero } from '@/components/ui/PageHero';
 import { listPendingSubmissions, listOnboarding, approveSubmission, rejectSubmission } from '@/services/employeeService';
@@ -153,8 +155,9 @@ export function UserManagement() {
         ))}
       </div>
 
-      {/* ── DIRECTORY ── */}
-      {activeTab === 'directory' && (
+      {/* ── DIRECTORY ── accounts on the AIMS server when it is connected */}
+      {activeTab === 'directory' && apiEnabled && <ServerUserDirectory />}
+      {activeTab === 'directory' && !apiEnabled && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-green p-4 shadow-sm"><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Active Users</p><p className="text-2xl font-extrabold text-slate-900 mt-1">{activeCount}</p></div>

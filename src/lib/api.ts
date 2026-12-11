@@ -21,6 +21,8 @@ export interface ApiUser {
   status: string;
   createdAt: string;
   avatarUrl?: string;
+  /** Admin list only: the account has an unused activation code. */
+  activationPending?: boolean;
 }
 
 // ── Token + cached session ──
@@ -146,11 +148,26 @@ export async function apiChangePassword(currentPassword: string, newPassword: st
 // ── HR onboarding: real account provisioning (admin routes) ──
 export interface ProvisionResult {
   user: ApiUser;
-  credentials: { loginEmail: string; temporaryPassword: string; role: Role; mfaMethod: string };
+  credentials: { loginEmail: string; role?: Role };
   emailSent: boolean;
 }
 
-/** Create a real backend account for a new hire; the server generates and emails the temporary password. */
+/** Every account on the server (System Administrator, ED, Company Administrator). */
+export function apiListUsers(): Promise<ApiResult<ApiUser[]>> {
+  return apiRequest<ApiUser[]>('/admin/users', { auth: true });
+}
+
+/** Activate or disable an account on the server. */
+export function apiSetUserStatus(id: string, status: 'active' | 'inactive'): Promise<ApiResult<{ user: ApiUser }>> {
+  return apiRequest<{ user: ApiUser }>(`/admin/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', auth: true, body: { status } });
+}
+
+/** Email a new 6-digit activation code; the old password and sessions stop working. */
+export function apiResendActivation(id: string): Promise<ApiResult<{ emailSent: boolean }>> {
+  return apiRequest<{ emailSent: boolean }>(`/admin/users/${encodeURIComponent(id)}/resend-credentials`, { method: 'POST', auth: true });
+}
+
+/** Create a server account; the person is emailed a 6-digit activation code (valid 72 hours). */
 export function apiProvisionUser(input: {
   email: string; name: string; role: Role; department?: string; phone?: string;
 }): Promise<ApiResult<ProvisionResult>> {

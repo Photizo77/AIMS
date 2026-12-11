@@ -1,15 +1,15 @@
 // src/pages/auth/PasswordPages.tsx
 // ============================================================
-// AIMS — "Forgot password" and "Set / reset password" screens.
-// The reset link in the email lands on /reset-password?token=...
-// (welcome=1 for a new account's first password).
+// AIMS — account activation, "Forgot password" and "Set / reset password".
+// New accounts: the invitation email has a 6-digit code (72 hours) that is
+// entered on /activate; the server then emails a 30-minute link to
+// /reset-password?token=...&welcome=1. After setting a password the person
+// signs in again on /login.
 // ============================================================
 
 import { FormEvent, ReactNode, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '@/lib/api';
-import { useAuth } from '@/context/AuthContext';
-import { roleLanding } from '@/config/navigation';
 
 function Card({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -47,7 +47,7 @@ export function ForgotPassword() {
 
   if (done) {
     return (
-      <Card title="Check your email" subtitle="If that address has an AIMS account, we sent a link to reset the password. It expires in 1 hour.">
+      <Card title="Check your email" subtitle="If that address has an AIMS account, we sent a link to reset the password. It expires in 30 minutes.">
         <Link to="/login" className="block text-center text-[14px] font-semibold text-login-primary hover:underline">
           Back to sign in
         </Link>
@@ -87,7 +87,6 @@ export function ResetPassword() {
   const token = params.get('token') ?? '';
   const welcome = params.get('welcome') === '1';
   const navigate = useNavigate();
-  const { login } = useAuth();
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -106,19 +105,14 @@ export function ResetPassword() {
       return;
     }
     setBusy(true);
-    const res = await apiRequest<{ user: { email: string } }>('/auth/reset-password', {
-      method: 'POST',
-      body: { token, password },
-    });
+    const res = await apiRequest('/auth/reset-password', { method: 'POST', body: { token, password } });
+    setBusy(false);
     if (!res.ok) {
-      setBusy(false);
       setError(res.error || 'This link is invalid or has expired.');
       return;
     }
-    // Sign in with the new password so the app sets up the session as usual.
-    const outcome = await login(res.data.user.email, password);
-    setBusy(false);
-    navigate(outcome.user ? roleLanding(outcome.user.role) : '/login', { replace: true });
+    // No automatic sign-in: the person signs in again with the new password.
+    navigate('/login?passwordSet=1', { replace: true });
   };
 
   if (!token) {
@@ -163,8 +157,84 @@ export function ResetPassword() {
         />
         {error && <p role="alert" className="text-[13px] text-red-600">{error}</p>}
         <button type="submit" disabled={busy} className={buttonClass}>
-          {busy ? 'Saving…' : welcome ? 'Set password and sign in' : 'Save and sign in'}
+          {busy ? 'Saving…' : welcome ? 'Set password' : 'Save new password'}
         </button>
+      </form>
+    </Card>
+  );
+}
+
+/** Step 1 for a new account: confirm the work email with the 6-digit code from the invitation. */
+export function ActivateAccount() {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const digits = code.replace(/\D/g, '');
+    if (digits.length !== 6) {
+      setError('Enter the 6-digit code from your invitation email.');
+      return;
+    }
+    setBusy(true);
+    const res = await apiRequest<{ message?: string }>('/auth/activate', { method: 'POST', body: { email: email.trim(), code: digits } });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.status === 429 ? 'Too many attempts. Try again in a few minutes.' : res.error);
+      return;
+    }
+    setDone(res.data?.message ?? 'Your email is confirmed. Check your inbox for a link to set your password. It is valid for 30 minutes.');
+  };
+
+  if (done) {
+    return (
+      <Card title="Check your email" subtitle={done}>
+        <Link to="/login" className="block text-center text-[14px] font-semibold text-login-primary hover:underline">
+          Back to sign in
+        </Link>
+      </Card>
+    );
+  }
+
+  return (
+    <Card title="Activate your account" subtitle="Enter your work email and the 6-digit code from your invitation email. The code is valid for 72 hours.">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <label htmlFor="activateEmail" className="sr-only">Work email</label>
+        <input
+          id="activateEmail"
+          type="email"
+          required
+          autoComplete="username"
+          value={email}
+          disabled={busy}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@ardhi.org.ug"
+          className={inputClass}
+        />
+        <label htmlFor="activateCode" className="sr-only">Activation code</label>
+        <input
+          id="activateCode"
+          required
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={7}
+          value={code}
+          disabled={busy}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="6-digit code"
+          className={inputClass + ' text-center tracking-[0.4em] font-mono text-[18px]'}
+        />
+        {error && <p role="alert" className="text-[13px] text-red-600">{error}</p>}
+        <button type="submit" disabled={busy} className={buttonClass}>
+          {busy ? 'Checking…' : 'Activate'}
+        </button>
+        <Link to="/login" className="text-center text-[13px] font-semibold text-login-primary hover:underline">
+          Back to sign in
+        </Link>
       </form>
     </Card>
   );

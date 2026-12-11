@@ -11,7 +11,12 @@ import OpenAI from 'openai';
 import { requireAimsUser, rateLimit } from './_auth.js';
 
 const ALLOWED_MODELS = new Set(['claude-sonnet-5-5', 'claude-haiku-5-5', 'gpt-4o-mini', 'deepseek-chat', 'qwen-plus']);
-const LEGACY_MODELS = { 'claude-sonnet-4-20250514': 'claude-sonnet-5-5' };
+// AIMS runs on DeepSeek: Claude ids (including ones saved in browsers) are answered by DeepSeek.
+const LEGACY_MODELS = {
+  'claude-sonnet-4-20250514': 'deepseek-chat',
+  'claude-sonnet-5-5': 'deepseek-chat',
+  'claude-haiku-5-5': 'deepseek-chat',
+};
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {

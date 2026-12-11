@@ -58,7 +58,7 @@ export function OnboardStepModal({
   // Live backend: step 1 creates the real account (server generates + emails the
   // temporary password, shown here once and never stored in AIMS data).
   const [busy, setBusy] = useState(false);
-  const [issued, setIssued] = useState<{ email: string; password: string; emailSent: boolean } | null>(null);
+  const [issued, setIssued] = useState<{ email: string; emailSent: boolean } | null>(null);
   const serverAccountId = onboardee.account?.serverUserId;
 
   const needsLogin = stepId !== 's1';
@@ -87,9 +87,9 @@ export function OnboardStepModal({
         loginEmail: res.data.credentials.loginEmail, temporaryPassword: '', position, department, role, serverUserId: res.data.user.id,
       }, actor);
       if (!updated) { showToast({ title: 'Provisioning Failed', message: 'This hire is no longer in the pipeline.', type: 'error' }); return false; }
-      setIssued({ email: res.data.credentials.loginEmail, password: res.data.credentials.temporaryPassword, emailSent: res.data.emailSent });
-      showToast({ title: 'Account Created', message: `${res.data.credentials.loginEmail} can now sign in to AIMS.`, type: 'success' });
-      return false; // keep the modal open to show the one-time password
+      setIssued({ email: res.data.credentials.loginEmail, emailSent: res.data.emailSent });
+      showToast({ title: 'Account Created', message: `An activation code was emailed to ${res.data.credentials.loginEmail}.`, type: 'success' });
+      return false; // keep the modal open to show what happens next
     }
     if (stepId === 's2' && serverAccountId) {
       const res = await apiSetUserRole(serverAccountId, role);
@@ -195,13 +195,10 @@ export function OnboardStepModal({
                 <div className="rounded-lg border border-aims-green/30 bg-aims-green/5 p-3 space-y-1.5">
                   <p className="text-xs font-bold text-slate-900">Account created — {issued.email}</p>
                   <p className="text-[11px] text-slate-600">
-                    {issued.emailSent ? 'The sign-in details were emailed to the hire.' : 'The email could not be sent — give the hire this temporary password in person.'}
-                    {' '}It is shown only now and is not stored in AIMS.
+                    {issued.emailSent
+                      ? 'A 6-digit activation code (valid 72 hours) was emailed to the hire. They enter it at Activate your account on the sign-in page, then get a 30-minute link to set their password.'
+                      : 'The account was created but the email could not be sent. Use "Send new activation code" in the Directory to try again.'}
                   </p>
-                  <div className="flex gap-2">
-                    <code className="flex-1 text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 font-mono">{issued.password}</code>
-                    <button onClick={() => copy(issued.password)} className="px-3 py-2 border border-slate-200 rounded-lg text-[10px] font-bold text-aims-navy hover:bg-aims-navy/5 shrink-0">Copy</button>
-                  </div>
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
