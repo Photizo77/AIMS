@@ -106,25 +106,16 @@ function onboardedUserByEmail(email: string): User | null {
 /**
  * Resolve an authenticated backend identity to its AIMS record.
  *
- * The backend database still holds accounts that were removed from the roster,
- * so only credentials belonging to a rostered user — or a hire whose login was
- * issued in the onboarding pipeline — are allowed into the system. For a
- * rostered user the roster's name/role/department always wins over the backend
- * payload, so a renamed account (admin@aims.org → Maya Namutebi) displays
- * correctly instead of the stale database name.
+ * The AIMS server is the source of truth: any active account it accepts may
+ * sign in, with the name, role and department stored on the server (the
+ * server also enforces that role on every request). Accounts are created in
+ * User Management and removed or disabled there. A rostered person keeps
+ * their roster id so records linked to that id still match.
  */
 function resolveIdentity(apiUser: ApiUser): User | null {
   const rostered = staffByEmail(apiUser.email);
-  if (rostered) {
-    return {
-      ...toUser(apiUser),
-      id: rostered.id,
-      name: rostered.name,
-      role: rostered.role,
-      department: rostered.department,
-    };
-  }
-  return onboardedUserByEmail(apiUser.email);
+  const user = toUser(apiUser);
+  return rostered ? { ...user, id: rostered.id, department: user.department || rostered.department } : user;
 }
 
 const NOT_PROVISIONED =

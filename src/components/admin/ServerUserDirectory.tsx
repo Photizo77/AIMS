@@ -17,11 +17,12 @@ import {
 } from '@/lib/api';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 
-/** Roles the signed-in admin may grant (a Company Administrator only below their own rank). */
+/** Roles the signed-in user may grant: System and Company Administrators any role; others up to their own rank. */
 function grantableRoles(actorRole: Role | undefined): Role[] {
+  const all = actorRole === 'SYS_ADMIN' || actorRole === 'COMPANY_ADMIN';
   const rank = actorRole ? ROLE_HIERARCHY[actorRole] ?? 0 : 0;
   return (Object.keys(ROLE_LABELS) as Role[])
-    .filter((r) => (actorRole === 'COMPANY_ADMIN' ? ROLE_HIERARCHY[r] < rank : ROLE_HIERARCHY[r] <= rank))
+    .filter((r) => all || ROLE_HIERARCHY[r] <= rank)
     .sort((a, b) => ROLE_HIERARCHY[b] - ROLE_HIERARCHY[a]);
 }
 

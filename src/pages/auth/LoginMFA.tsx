@@ -36,7 +36,7 @@ export function LoginMFA() {
     try { return localStorage.getItem(REMEMBER_KEY) ?? ''; } catch { return ''; }
   })();
 
-  const [email, setEmail] = useState(rememberedEmail || 'admin@aims.org');
+  const [email, setEmail] = useState(rememberedEmail || '');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(Boolean(rememberedEmail));
   const [showPassword, setShowPassword] = useState(false);
@@ -304,7 +304,7 @@ export function LoginMFA() {
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail('admin@aims.org');
+                      setEmail('namutebimaya@ardhi.org.ug');
                       setPassword('');
                       setError('');
                       setRemember(true);
@@ -314,7 +314,7 @@ export function LoginMFA() {
                   >
                     <span className="min-w-0">
                       <span className="block text-[13px] leading-[18px] font-semibold text-login-on-surface">Maya Namutebi</span>
-                      <span className="block text-[11px] leading-4 text-login-secondary truncate">admin@aims.org · Company Administrator</span>
+                      <span className="block text-[11px] leading-4 text-login-secondary truncate">namutebimaya@ardhi.org.ug · Company Administrator</span>
                     </span>
                     <span className="material-symbols-outlined text-[18px] text-login-primary shrink-0">person_add</span>
                   </button>

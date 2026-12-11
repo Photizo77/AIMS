@@ -6,7 +6,7 @@
 //
 // FRESH START: the organisation has exactly two system users:
 //   · Maya Namutebi   — Company Administrator (people, payroll, inventory)
-//   · Okello Komakech — System Administrator (every module, full authority)
+//   (System Administrators are created in User Management.)
 // Every other hire is added through the onboarding pipeline — Employee
 // Information Form → provision login, role, 2FA and assets.
 // ============================================================
@@ -30,21 +30,11 @@ export const STAFF_ROSTER: StaffMember[] = [
   {
     id: 'user-admin-001',
     name: 'Maya Namutebi',
-    email: 'maya.namutebi@ardhi.org.ug',
-    loginEmail: 'admin@aims.org',
+    email: 'namutebimaya@ardhi.org.ug',
+    loginEmail: 'namutebimaya@ardhi.org.ug',
     role: 'COMPANY_ADMIN',
     department: 'HR & Admin',
     position: 'Company Administrator',
-    status: 'active',
-  },
-  {
-    id: 'user-sysadmin-001',
-    name: 'Okello Komakech',
-    email: 'okello.komakech@ardhi.org.ug',
-    loginEmail: 'sysadmin@aims.org',
-    role: 'SYS_ADMIN',
-    department: 'IT',
-    position: 'System Administrator',
     status: 'active',
   },
 ];
