@@ -133,8 +133,14 @@ export async function apiUpdateProfile(patch: { name?: string; avatarUrl?: strin
   return res;
 }
 
-export function apiChangePassword(currentPassword: string, newPassword: string): Promise<ApiResult<unknown>> {
-  return apiRequest('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword }, auth: true });
+/**
+ * Change your own password. The server ends every other session and returns a
+ * fresh token for this device, which is stored here so you stay signed in.
+ */
+export async function apiChangePassword(currentPassword: string, newPassword: string): Promise<ApiResult<{ token?: string }>> {
+  const res = await apiRequest<{ token?: string }>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword }, auth: true });
+  if (res.ok && res.data?.token) setToken(res.data.token);
+  return res;
 }
 
 // ── HR onboarding: real account provisioning (admin routes) ──
