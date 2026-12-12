@@ -92,6 +92,7 @@ export function ResetPassword() {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -108,12 +109,38 @@ export function ResetPassword() {
     const res = await apiRequest('/auth/reset-password', { method: 'POST', body: { token, password } });
     setBusy(false);
     if (!res.ok) {
-      setError(res.error || 'This link is invalid or has expired.');
+      if (res.status === 401) { setExpired(true); return; }
+      setError(res.error || 'Could not save the password. Try again.');
       return;
     }
     // No automatic sign-in: the person signs in again with the new password.
     navigate('/login?passwordSet=1', { replace: true });
   };
+
+  if (expired) {
+    return (
+      <Card
+        title="This link has expired"
+        subtitle={welcome
+          ? 'Set-password links last 30 minutes and work once. Enter your activation code again (it is valid for 72 hours) and we will email you a new link.'
+          : 'Reset links last 30 minutes and work once. Request a new one below.'}
+      >
+        <div className="flex flex-col gap-3">
+          {welcome && (
+            <Link to="/activate" className={buttonClass + ' flex items-center justify-center'}>Enter my activation code again</Link>
+          )}
+          <Link
+            to="/forgot-password"
+            className={welcome
+              ? 'block text-center text-[14px] font-semibold text-login-primary hover:underline'
+              : buttonClass + ' flex items-center justify-center'}
+          >
+            {welcome ? 'Or email me a password reset link' : 'Email me a new reset link'}
+          </Link>
+        </div>
+      </Card>
+    );
+  }
 
   if (!token) {
     return (
