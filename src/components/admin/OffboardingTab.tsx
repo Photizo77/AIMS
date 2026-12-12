@@ -42,7 +42,7 @@ export function OffboardingTab() {
     const staff = STAFF_ROSTER.find((s) => s.name === c.name);
     if (staff) {
       const res = await sendEmail({ to: staff.email, subject: 'ARDHI — Asset Return Reminder', body: `Dear ${c.name}, please return all ARDHI assets assigned to you before your exit date (${c.exitDate}). Thank you.` });
-      showToast({ title: 'Reminder Sent', message: res.mode === 'smtp' ? `Delivered to ${staff.email}.` : `Queued for ${staff.email} (local mode until SMTP is configured).`, type: 'success' });
+      showToast({ title: res.ok ? 'Reminder Sent' : 'Reminder Not Sent', message: res.ok ? `Emailed to ${staff.email}.` : res.message, type: res.ok ? 'success' : 'error' });
     } else {
       showToast({ title: 'Reminder Logged', message: `Reminder recorded for ${c.name} (no mailbox on file).`, type: 'info' });
     }

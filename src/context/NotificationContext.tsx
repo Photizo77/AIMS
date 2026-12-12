@@ -9,7 +9,6 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import type { Notification, NotificationType } from '@/types';
-import { sendEmail, nameToEmail, userIdToEmail } from '@/lib/email';
 
 // ─────────────────────────────────────────────
 // TOAST TYPE (temporary pop-up)
@@ -88,20 +87,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         read: false,
       };
       setNotifications((prev) => [newNotification, ...prev]);
-
-      // Dispatch an email to the recipient through the Ardhi email system
-      const recipientEmail = notification.userId
-        ? userIdToEmail(notification.userId)
-        : notification.recipientName
-          ? nameToEmail(notification.recipientName)
-          : null;
-      if (recipientEmail) {
-        void sendEmail({
-          to: recipientEmail,
-          subject: `[AIMS] ${notification.title}`,
-          body: `${notification.message}\n\n— ARDHI Internal Management System (AIMS)\nReply from within the system or email as usual.`,
-        });
-      }
+      // Emails for approvals, decisions and reminders are sent by the AIMS
+      // server (to real account addresses), so nothing is emailed from here.
     },
     []
   );

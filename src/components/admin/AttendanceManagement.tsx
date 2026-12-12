@@ -92,9 +92,18 @@ export function AttendanceManagement() {
   const submitReminder = async (subject: string, body: string) => {
     sendReminder(subject, body);
     const emails = staffEmails();
-    const results = await Promise.allSettled(emails.map((to) => sendEmail({ to, subject, body })));
-    const smtp = results.filter((r) => r.status === 'fulfilled' && (r.value as { mode?: string }).mode === 'smtp').length;
-    showToast({ title: 'Reminder Sent', message: smtp > 0 ? `Delivered via SMTP to ${smtp} staff.` : `Queued for ${emails.length} staff (local mode until SMTP is configured).`, type: 'success' });
+    if (emails.length === 0) {
+      showToast({ title: 'Reminder Logged', message: 'No staff email addresses on file.', type: 'info' });
+      return;
+    }
+    // One message per batch of 20 recipients (the server's per-message limit).
+    const batches: string[][] = [];
+    for (let i = 0; i < emails.length; i += 20) batches.push(emails.slice(i, i + 20));
+    const results = await Promise.all(batches.map((to) => sendEmail({ to: to.join(', '), subject, body })));
+    const failed = results.find((r) => !r.ok);
+    showToast(failed
+      ? { title: 'Reminder Not Sent', message: failed.message, type: 'error' }
+      : { title: 'Reminder Sent', message: `Emailed to ${emails.length} staff.`, type: 'success' });
   };
 
   const punctuality = (() => {

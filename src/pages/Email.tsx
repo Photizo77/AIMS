@@ -1,21 +1,20 @@
 // src/pages/Email.tsx
-import { useState, useRef, useEffect, useMemo } from 'react';
+// AIMS mail, stored on the AIMS server: each person has an Inbox, Sent and
+// Trash, and every message is also delivered to the recipients by email.
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNotifications } from '@/context/NotificationContext';
-import { sendEmail } from '@/lib/email';
+import { useAuth } from '@/context/AuthContext';
+import { sendEmail, listMail, updateMail, deleteMail, type MailItem } from '@/lib/email';
+import { apiEnabled } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-type Folder = 'inbox' | 'starred' | 'snoozed' | 'sent' | 'drafts' | 'important' | 'spam' | 'trash' | 'archive' | 'all';
+type Folder = 'inbox' | 'starred' | 'sent' | 'trash';
 
 const FOLDERS: { key: Folder; label: string; icon: string }[] = [
   { key: 'inbox', label: 'Inbox', icon: 'inbox' },
   { key: 'starred', label: 'Starred', icon: 'star' },
-  { key: 'snoozed', label: 'Snoozed', icon: 'schedule' },
   { key: 'sent', label: 'Sent', icon: 'send' },
-  { key: 'drafts', label: 'Drafts', icon: 'drafts' },
-  { key: 'important', label: 'Important', icon: 'label_important' },
-  { key: 'spam', label: 'Spam', icon: 'report' },
   { key: 'trash', label: 'Trash', icon: 'delete' },
-  { key: 'all', label: 'All Mail', icon: 'all_inbox' },
 ];
 
 interface EmailMessage {
@@ -28,17 +27,19 @@ interface EmailMessage {
   timestamp: string;
   read: boolean;
   starred: boolean;
-  folder: Folder;
+  folder: 'inbox' | 'sent' | 'trash';
   labels: string[];
   hasAttachment: boolean;
   threadId: string;
 }
 
-// Fresh start: the mailbox begins empty. Emails arrive through the app's own
-// notification/email flow, not from seeded conversations with removed staff.
-const MOCK_EMAILS: EmailMessage[] = [];
-
-const KNOWN_CONTACTS = Array.from(new Set(MOCK_EMAILS.flatMap((e) => [e.fromEmail, e.to]))).filter(Boolean);
+function fromServer(m: MailItem): EmailMessage {
+  return {
+    id: m.id, from: m.senderName, fromEmail: m.senderEmail, to: m.recipients.join(', '),
+    subject: m.subject, body: m.body, timestamp: m.sentAt, read: m.read, starred: m.starred,
+    folder: m.folder, labels: [], hasAttachment: false, threadId: m.messageId,
+  };
+}
 
 const EMOJI_LIST = ['😀','😊','👍','🎉','✅','⚠️','🔥','💡','📎','📧','🙏','👋','✨','🚀','💪','❤️','😢','🤔','👀','📌'];
 
@@ -110,17 +111,41 @@ function AutocompleteEmailInput({ label, value, onChange, contacts }: { label: R
 
 export function EmailPage() {
   const { showToast } = useNotifications();
+  const { user } = useAuth();
   const [activeFolder, setActiveFolder] = useState<Folder>('inbox');
   const [selectedEmail, setSelectedEmail] = useState<EmailMessage | null>(null);
-  const [emails, setEmails] = useState<EmailMessage[]>(MOCK_EMAILS);
+  const [emails, setEmails] = useState<EmailMessage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [contacts, setContacts] = useState<string[]>([]);
+
+  const load = useCallback(async (folder: Folder, quiet = false) => {
+    if (!apiEnabled) return;
+    if (!quiet) setLoading(true);
+    const res = await listMail(folder);
+    if (!quiet) setLoading(false);
+    if (!res.ok) { if (!quiet) setLoadError(res.error); return; }
+    setLoadError(null);
+    const list = res.data.map(fromServer);
+    setEmails(list);
+    if (folder === 'inbox') setUnreadCount(list.filter((e) => !e.read).length);
+    setContacts((prev) => Array.from(new Set([...prev, ...list.flatMap((e) => [e.fromEmail, ...e.to.split(', ')])])).filter((c) => c && c !== user?.email));
+  }, [user?.email]);
+
+  // Load the folder, and check for new mail every minute.
+  useEffect(() => {
+    void load(activeFolder);
+    const t = setInterval(() => void load(activeFolder, true), 60_000);
+    return () => clearInterval(t);
+  }, [activeFolder, load]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showComposer, setShowComposer] = useState(false);
   const [composeTo, setComposeTo] = useState('');
   const [composeSubject, setComposeSubject] = useState('');
-  const [undoSendVisible, setUndoSendVisible] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [attachments, setAttachments] = useState<{ name: string; size: string }[]>([]);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -132,8 +157,6 @@ export function EmailPage() {
   }, [showComposer]);
 
   const filteredEmails = emails.filter((e) => {
-    const matchesFolder = activeFolder === 'all' || e.folder === activeFolder || (activeFolder === 'starred' && e.starred) || (activeFolder === 'important' && e.labels.includes('urgent'));
-    if (!matchesFolder) return false;
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     if (q.startsWith('from:')) return e.from.toLowerCase().includes(q.replace('from:', '').trim());
@@ -147,16 +170,32 @@ export function EmailPage() {
     return e.subject.toLowerCase().includes(q) || e.body.toLowerCase().includes(q) || e.from.toLowerCase().includes(q);
   }).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  const unreadCount = emails.filter((e) => e.folder === 'inbox' && !e.read).length;
-
-  // ── Real mail actions ──
-  const updateEmail = (id: string, patch: Partial<EmailMessage>) => {
+  // ── Mail actions, saved on the server ──
+  const updateEmail = (id: string, patch: Partial<Pick<EmailMessage, 'read' | 'starred'>>) => {
     setEmails((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
     setSelectedEmail((s) => (s && s.id === id ? { ...s, ...patch } : s));
+    if (activeFolder === 'inbox' && patch.read !== undefined) setUnreadCount((n) => Math.max(0, n + (patch.read ? -1 : 1)));
+    void updateMail(id, patch).then((res) => {
+      if (!res.ok) { showToast({ title: 'Not saved', message: res.error, type: 'error' }); void load(activeFolder, true); }
+    });
   };
-  const removeEmail = (id: string) => {
+  const removeEmail = async (id: string) => {
     setEmails((prev) => prev.filter((m) => m.id !== id));
     setSelectedEmail(null);
+    const res = await deleteMail(id);
+    if (!res.ok) { showToast({ title: 'Not deleted', message: res.error, type: 'error' }); void load(activeFolder, true); return; }
+    showToast({ title: res.data.deleted ? 'Deleted' : 'Moved to Trash', message: res.data.deleted ? 'The message was deleted for good.' : 'Open Trash to restore or delete it for good.', type: 'success' });
+  };
+  const restoreEmail = async (e: EmailMessage) => {
+    setEmails((prev) => prev.filter((m) => m.id !== e.id));
+    setSelectedEmail(null);
+    const res = await updateMail(e.id, { folder: e.fromEmail === user?.email ? 'sent' : 'inbox' });
+    if (!res.ok) { showToast({ title: 'Not restored', message: res.error, type: 'error' }); void load(activeFolder, true); return; }
+    showToast({ title: 'Restored', message: e.subject, type: 'success' });
+  };
+  const openEmail = (e: EmailMessage) => {
+    setSelectedEmail(e);
+    if (!e.read) updateEmail(e.id, { read: true });
   };
 
   // ── Rich Text Commands ──
@@ -193,33 +232,23 @@ export function EmailPage() {
       showToast({ title: 'Missing Fields', message: 'Recipient and subject are required.', type: 'error' });
       return;
     }
-    const savedTo = composeTo;
-    const savedSubject = composeSubject;
     const savedBody = editorRef.current?.innerText?.trim() ?? '';
+    setSending(true);
+    const result = await sendEmail({ to: composeTo, subject: composeSubject, body: savedBody });
+    setSending(false);
+    if (!result.ok) {
+      // Keep the draft open so nothing is lost.
+      showToast({ title: 'Not sent', message: result.message, type: 'error' });
+      return;
+    }
+    showToast({ title: 'Message sent', message: `To: ${composeTo} • ${result.message}`, type: result.failed?.length ? 'info' : 'success' });
     setShowComposer(false);
     setComposeTo('');
     setComposeSubject('');
     setAttachments([]);
     setShowEmojiPicker(false);
     if (editorRef.current) editorRef.current.innerHTML = '';
-    setUndoSendVisible(true);
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    undoTimerRef.current = setTimeout(() => { setUndoSendVisible(false); undoTimerRef.current = null; }, 50000);
-
-    // Send through the Ardhi email system (SMTP via Netlify; local fallback when not configured)
-    const result = await sendEmail({ to: savedTo, subject: savedSubject, body: savedBody });
-    showToast({
-      title: result.mode === 'smtp' ? 'Email Sent' : 'Email Queued (Local Mode)',
-      message: `To: ${savedTo} • ${result.message}`,
-      type: result.mode === 'smtp' ? 'success' : 'info',
-    });
-  };
-
-  const handleUndoSend = () => {
-    if (undoTimerRef.current) { clearTimeout(undoTimerRef.current); undoTimerRef.current = null; }
-    setUndoSendVisible(false);
-    setShowComposer(true);
-    showToast({ title: 'Send Undone', message: 'Message recalled and restored to composer.', type: 'info' });
+    void load(activeFolder, true);
   };
 
   const handleQuickReply = () => {
@@ -249,14 +278,9 @@ export function EmailPage() {
             {f.key === 'inbox' && unreadCount > 0 && <span className="text-xs font-bold text-blue-700">{unreadCount}</span>}
           </button>
         ))}
-        <div className="pt-3 mt-3 border-t border-slate-200">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-4 mb-2">Labels</p>
-          {['grants', 'hr', 'innovations', 'governance', 'procurement', 'payroll'].map((label) => (
-            <button key={label} onClick={() => setSearchQuery(`label:${label}`)} className="w-full flex items-center gap-3 px-4 py-1.5 rounded-r-full text-xs font-medium text-slate-500 hover:bg-slate-200/50 capitalize transition-colors">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-400" />{label}
-            </button>
-          ))}
-        </div>
+        <p className="pt-3 mt-3 border-t border-slate-200 px-4 text-[11px] leading-4 text-slate-400">
+          Messages are saved in AIMS and also emailed to every recipient. Replies to those emails go to the sender’s own inbox.
+        </p>
       </div>
 
       {/* ── Message List ── */}
@@ -268,11 +292,19 @@ export function EmailPage() {
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {filteredEmails.length === 0 && <p className="text-sm text-slate-400 text-center py-12 italic">No messages found</p>}
+          {!apiEnabled && <p className="text-sm text-slate-400 text-center py-12">Mail needs the AIMS server.</p>}
+          {loadError && (
+            <div className="text-center py-12">
+              <p className="text-sm text-red-600">Could not load mail: {loadError}</p>
+              <button onClick={() => void load(activeFolder)} className="mt-2 text-xs font-bold text-aims-navy hover:underline">Try again</button>
+            </div>
+          )}
+          {apiEnabled && !loadError && loading && emails.length === 0 && <p className="text-sm text-slate-400 text-center py-12">Loading…</p>}
+          {apiEnabled && !loadError && !loading && filteredEmails.length === 0 && <p className="text-sm text-slate-400 text-center py-12 italic">No messages here</p>}
           {filteredEmails.map((e) => (
-            <div key={e.id} onClick={() => setSelectedEmail(e)} className={cn('px-4 py-3 border-b border-slate-100 cursor-pointer transition-colors', selectedEmail?.id === e.id ? 'bg-blue-50 border-l-4 border-l-blue-600' : !e.read ? 'bg-white' : 'bg-slate-50/30', 'hover:bg-slate-50')}>
+            <div key={e.id} onClick={() => openEmail(e)} className={cn('px-4 py-3 border-b border-slate-100 cursor-pointer transition-colors', selectedEmail?.id === e.id ? 'bg-blue-50 border-l-4 border-l-blue-600' : !e.read ? 'bg-white' : 'bg-slate-50/30', 'hover:bg-slate-50')}>
               <div className="flex items-center justify-between mb-1">
-                <span className={cn('text-sm truncate max-w-[220px]', !e.read ? 'font-bold text-slate-900' : 'font-medium text-slate-600')}>{e.from}</span>
+                <span className={cn('text-sm truncate max-w-[220px]', !e.read ? 'font-bold text-slate-900' : 'font-medium text-slate-600')}>{activeFolder === 'sent' ? `To: ${e.to}` : e.from}</span>
                 <span className="text-[11px] text-slate-400 flex-shrink-0">{formatDate(e.timestamp)}</span>
               </div>
               <p className={cn('text-sm truncate mb-1', !e.read ? 'font-bold text-slate-800' : 'text-slate-600')}>{e.subject}</p>
@@ -292,9 +324,10 @@ export function EmailPage() {
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-200">
             <button onClick={() => setSelectedEmail(null)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500"><span className="material-symbols-outlined text-[20px]">arrow_back</span></button>
-            <button onClick={() => { updateEmail(selectedEmail.id, { folder: 'archive' }); setSelectedEmail(null); showToast({ title: 'Archived', message: selectedEmail.subject, type: 'success' }); }} className="p-2 rounded-full hover:bg-slate-100 text-slate-500" title="Archive"><span className="material-symbols-outlined text-[20px]">archive</span></button>
-            <button onClick={() => { updateEmail(selectedEmail.id, { folder: 'spam' }); setSelectedEmail(null); showToast({ title: 'Moved to Spam', message: selectedEmail.subject, type: 'success' }); }} className="p-2 rounded-full hover:bg-slate-100 text-slate-500" title="Spam"><span className="material-symbols-outlined text-[20px]">report</span></button>
-            <button onClick={() => { removeEmail(selectedEmail.id); showToast({ title: 'Deleted', message: 'Message moved out of your mailbox.', type: 'success' }); }} className="p-2 rounded-full hover:bg-slate-100 text-slate-500" title="Delete"><span className="material-symbols-outlined text-[20px]">delete</span></button>
+            {selectedEmail.folder === 'trash' && (
+              <button onClick={() => void restoreEmail(selectedEmail)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500" title="Restore"><span className="material-symbols-outlined text-[20px]">restore_from_trash</span></button>
+            )}
+            <button onClick={() => void removeEmail(selectedEmail.id)} className="p-2 rounded-full hover:bg-slate-100 text-slate-500" title={selectedEmail.folder === 'trash' ? 'Delete for good' : 'Move to Trash'}><span className="material-symbols-outlined text-[20px]">{selectedEmail.folder === 'trash' ? 'delete_forever' : 'delete'}</span></button>
             <div className="ml-auto flex items-center gap-1">
               <button onClick={() => updateEmail(selectedEmail.id, { read: false })} className="p-2 rounded-full hover:bg-slate-100 text-slate-500" title="Mark Unread"><span className="material-symbols-outlined text-[20px]">mark_email_unread</span></button>
               <button onClick={() => updateEmail(selectedEmail.id, { starred: !selectedEmail.starred })} className={cn('p-2 rounded-full hover:bg-slate-100', selectedEmail.starred ? 'text-yellow-500' : 'text-slate-500')} title="Star"><span className="material-symbols-outlined text-[20px]">{selectedEmail.starred ? 'star' : 'star_outline'}</span></button>
@@ -343,7 +376,8 @@ export function EmailPage() {
 
             {/* Fields */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              <AutocompleteEmailInput label={<span className="font-bold text-slate-700">To</span>} value={composeTo} onChange={setComposeTo} contacts={KNOWN_CONTACTS} />
+              <AutocompleteEmailInput label={<span className="font-bold text-slate-700">To</span>} value={composeTo} onChange={setComposeTo} contacts={contacts} />
+              <p className="-mt-1 text-[11px] text-slate-400">Separate several addresses with commas (up to 20).</p>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Subject</label>
                 <input type="text" value={composeSubject} onChange={(e) => setComposeSubject(e.target.value)} placeholder="Subject" className="w-full text-sm border border-slate-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-bold" />
@@ -359,7 +393,6 @@ export function EmailPage() {
                 <button onMouseDown={(e) => { e.preventDefault(); execFormat('insertUnorderedList'); }} className="p-1.5 rounded hover:bg-slate-200 text-slate-600" title="Bullet List"><span className="material-symbols-outlined text-[18px]">format_list_bulleted</span></button>
                 <button onMouseDown={(e) => { e.preventDefault(); execFormat('insertOrderedList'); }} className="p-1.5 rounded hover:bg-slate-200 text-slate-600" title="Numbered List"><span className="material-symbols-outlined text-[18px]">format_list_numbered</span></button>
                 <div className="w-px h-5 bg-slate-300 mx-1" />
-                <button onMouseDown={(e) => { e.preventDefault(); fileInputRef.current?.click(); }} className="p-1.5 rounded hover:bg-slate-200 text-slate-600" title="Attach File"><span className="material-symbols-outlined text-[18px]">attach_file</span></button>
                 <button onMouseDown={(e) => { e.preventDefault(); execFormat('createLink', prompt('Enter URL:') || ''); }} className="p-1.5 rounded hover:bg-slate-200 text-slate-600" title="Insert Link"><span className="material-symbols-outlined text-[18px]">link</span></button>
                 <div className="relative">
                   <button onMouseDown={(e) => { e.preventDefault(); setShowEmojiPicker(!showEmojiPicker); }} className={cn('p-1.5 rounded hover:bg-slate-200 text-slate-600', showEmojiPicker && 'bg-slate-200')} title="Emoji"><span className="material-symbols-outlined text-[18px]">emoji_emotions</span></button>
@@ -407,24 +440,16 @@ export function EmailPage() {
 
             {/* Footer */}
             <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between bg-slate-50 rounded-b-xl">
-              <span className="text-[10px] text-slate-400">Sending as info@ardhi.org.ug</span>
+              <span className="text-[10px] text-slate-400">Sending as {user?.name} ({user?.email})</span>
               <div className="flex items-center gap-2">
                 <button onClick={() => setShowComposer(false)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:text-slate-700">Discard</button>
-                <button onClick={handleSend} className="px-6 py-2 bg-blue-600 text-white text-sm font-bold rounded-full hover:bg-blue-700 transition-colors shadow-md flex items-center gap-1.5">Send<span className="material-symbols-outlined text-[16px]">send</span></button>
+                <button onClick={() => void handleSend()} disabled={sending} className="px-6 py-2 bg-blue-600 text-white text-sm font-bold rounded-full hover:bg-blue-700 transition-colors shadow-md flex items-center gap-1.5 disabled:opacity-60">{sending ? 'Sending…' : 'Send'}<span className="material-symbols-outlined text-[16px]">send</span></button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── UNDO SEND TOAST (50 seconds) ── */}
-      {undoSendVisible && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white px-6 py-3 rounded-lg shadow-xl flex items-center gap-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <span className="text-sm font-medium">Message sent</span>
-          <button onClick={handleUndoSend} className="text-sm font-bold text-blue-400 hover:text-blue-300 underline">Undo</button>
-          <button onClick={() => { setUndoSendVisible(false); if (undoTimerRef.current) clearTimeout(undoTimerRef.current); }} className="text-slate-400 hover:text-white"><span className="material-symbols-outlined text-[18px]">close</span></button>
-        </div>
-      )}
     </div>
   );
 }
