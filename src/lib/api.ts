@@ -23,6 +23,21 @@ export interface ApiUser {
   avatarUrl?: string;
   /** Admin list only: the account has an unused activation code. */
   activationPending?: boolean;
+  /** Your own account only (/auth/me, login): phone and personal details. */
+  phone?: string;
+  kyc?: Kyc;
+}
+
+/** Personal (KYC) details each person keeps up to date in My Account. */
+export interface Kyc {
+  dateOfBirth?: string;
+  gender?: '' | 'female' | 'male' | 'other' | 'prefer_not_to_say';
+  nationality?: string;
+  nationalId?: string;
+  address?: string;
+  nextOfKinName?: string;
+  nextOfKinPhone?: string;
+  nextOfKinRelationship?: string;
 }
 
 // ── Token + cached session ──
@@ -128,11 +143,26 @@ export async function apiMe(): Promise<ApiResult<ApiUser>> {
 }
 
 // ── My Account: edit your own profile / password ──
-/** Save your own name and/or profile picture (data URL; null removes it). */
-export async function apiUpdateProfile(patch: { name?: string; avatarUrl?: string | null }): Promise<ApiResult<ApiUser>> {
+/** Save your own name, profile picture (data URL; null removes it), phone and personal details. */
+export interface ProfilePatch { name?: string; avatarUrl?: string | null; phone?: string; kyc?: Kyc }
+export async function apiUpdateProfile(patch: ProfilePatch): Promise<ApiResult<ApiUser>> {
   const res = await apiRequest<{ user: ApiUser }>('/auth/me', { method: 'PATCH', body: patch, auth: true });
   if (res.ok) return { ok: true, status: res.status, data: res.data.user };
   return res;
+}
+
+/** Change your sign-in email, step 1: a 6-digit code is emailed to the new address. */
+export function apiRequestEmailChange(newEmail: string, currentPassword: string): Promise<ApiResult<unknown>> {
+  return apiRequest('/auth/me/email', { method: 'POST', auth: true, body: { newEmail, currentPassword } });
+}
+
+/** Step 2: confirm with the code; the server returns the updated account and a fresh token. */
+export async function apiConfirmEmailChange(newEmail: string, code: string): Promise<ApiResult<ApiUser>> {
+  const res = await apiRequest<{ user: ApiUser; token: string }>('/auth/me/email/confirm', { method: 'POST', auth: true, body: { newEmail, code } });
+  if (!res.ok) return res;
+  setToken(res.data.token);
+  setCachedUser(res.data.user);
+  return { ok: true, status: res.status, data: res.data.user };
 }
 
 /**

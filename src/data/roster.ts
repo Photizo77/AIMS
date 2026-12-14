@@ -30,8 +30,8 @@ export const STAFF_ROSTER: StaffMember[] = [
   {
     id: 'user-admin-001',
     name: 'Maya Namutebi',
-    email: 'namutebimaya@ardhi.org.ug',
-    loginEmail: 'namutebimaya@ardhi.org.ug',
+    email: 'mayanamutebi@ardhi.org.ug',
+    loginEmail: 'mayanamutebi@ardhi.org.ug',
     role: 'COMPANY_ADMIN',
     department: 'HR & Admin',
     position: 'Company Administrator',

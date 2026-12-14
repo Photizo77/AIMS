@@ -16,6 +16,7 @@ import {
   apiLogout,
   apiMe,
   apiUpdateProfile,
+  type ProfilePatch,
   getCachedUser,
   getToken,
   setCachedUser,
@@ -56,8 +57,10 @@ interface AuthContextType {
   logout: () => void;
   getRoleLabel: (role: Role) => string;
   updateAvatar: (url: string) => void;
-  /** Save your own name / picture — to the server when signed in through it. */
-  updateProfile: (patch: { name?: string; avatarUrl?: string | null }) => Promise<{ ok: boolean; error?: string }>;
+  /** Save your own name / picture / phone / personal details — to the server when signed in through it. */
+  updateProfile: (patch: ProfilePatch) => Promise<{ ok: boolean; error?: string; user?: ApiUser }>;
+  /** Show an account the server just returned (for example after an email change). */
+  applyAccount: (account: ApiUser) => void;
 }
 
 /** Map a backend user to the frontend User shape (defensive on status). */
@@ -269,14 +272,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const getRoleLabel = (role: Role) => ROLE_LABELS[role];
   const updateAvatar = (url: string) => { if (user) setUser({ ...user, avatarUrl: url }); };
 
-  const updateProfile = async (patch: { name?: string; avatarUrl?: string | null }) => {
+  const applyAccount = (account: ApiUser) => {
+    setCachedUser(account);
+    setUser((u) => (u ? { ...u, name: account.name, email: account.email, avatarUrl: account.avatarUrl ?? undefined } : u));
+  };
+
+  const updateProfile = async (patch: ProfilePatch) => {
     if (!user) return { ok: false, error: 'Not signed in' };
     if (authMode === 'api' && apiEnabled && getToken()) {
       const res = await apiUpdateProfile(patch);
       if (!res.ok) return { ok: false, error: res.error };
-      setCachedUser(res.data);
-      setUser((u) => (u ? { ...u, name: res.data.name, avatarUrl: res.data.avatarUrl ?? undefined } : u));
-      return { ok: true };
+      applyAccount(res.data);
+      return { ok: true, user: res.data };
     }
     // Local/demo session: keep the change in this browser only
     setUser({
@@ -298,6 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         getRoleLabel,
         updateAvatar,
         updateProfile,
+        applyAccount,
       }}
     >
       {children}

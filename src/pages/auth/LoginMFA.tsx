@@ -304,7 +304,7 @@ export function LoginMFA() {
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail('namutebimaya@ardhi.org.ug');
+                      setEmail('mayanamutebi@ardhi.org.ug');
                       setPassword('');
                       setError('');
                       setRemember(true);
@@ -314,7 +314,7 @@ export function LoginMFA() {
                   >
                     <span className="min-w-0">
                       <span className="block text-[13px] leading-[18px] font-semibold text-login-on-surface">Maya Namutebi</span>
-                      <span className="block text-[11px] leading-4 text-login-secondary truncate">namutebimaya@ardhi.org.ug · Company Administrator</span>
+                      <span className="block text-[11px] leading-4 text-login-secondary truncate">mayanamutebi@ardhi.org.ug · Company Administrator</span>
                     </span>
                     <span className="material-symbols-outlined text-[18px] text-login-primary shrink-0">person_add</span>
                   </button>
