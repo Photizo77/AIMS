@@ -35,7 +35,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">{title}</h3>
-          <button onClick={onClose} className="text-white/80 hover:text-white">
+          <button onClick={onClose} className="text-white hover:text-white">
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>

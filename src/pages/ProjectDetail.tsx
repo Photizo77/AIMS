@@ -266,13 +266,13 @@ export function ProjectDetail() {
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header */}
       <div className="bg-grad-navy rounded-xl px-5 py-4 text-white shadow-sm">
-        <button onClick={() => navigate(-1)} className="text-xs font-bold text-white/80 hover:text-white mb-2 flex items-center gap-1">
+        <button onClick={() => navigate(-1)} className="text-xs font-bold text-white hover:text-white mb-2 flex items-center gap-1">
           <span className="material-symbols-outlined text-[14px]">arrow_back</span> Back to Pipeline
         </button>
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-lg font-extrabold tracking-tight text-white leading-tight mb-2">{project.title}</h1>
-            <div className="flex items-center gap-4 text-sm font-medium text-white/90 flex-wrap">
+            <div className="flex items-center gap-4 text-sm font-medium text-white flex-wrap">
               <span className="px-2 py-0.5 rounded bg-white/20 text-white text-xs font-bold uppercase">{INNOVATION_STAGE_LABELS[project.stage]}</span>
               {lifecycle && (
                 <span className={cn('px-2 py-0.5 rounded text-xs font-bold uppercase', lcStatus === 'review' ? 'bg-aims-orange text-white' : lcStatus === 'changes' ? 'bg-amber-400 text-aims-navy' : lcStatus === 'active' ? 'bg-aims-green text-white' : lcStatus === 'complete' ? 'bg-aims-mint text-aims-navy' : 'bg-white/20 text-white')}>
@@ -280,7 +280,7 @@ export function ProjectDetail() {
                 </span>
               )}
               <span>Lead: {project.leadName}</span>
-              {isProposalProject && lifecycle?.category && <span className="text-white/80">{lifecycle.category}</span>}
+              {isProposalProject && lifecycle?.category && <span className="text-white">{lifecycle.category}</span>}
               <span>Progress: {progress}%</span>
               <span>{project.daysInStage}d in stage</span>
               {project.budget != null && project.budget > 0 && <span>Budget: UGX {(project.budget / 1000000).toFixed(1)}M</span>}

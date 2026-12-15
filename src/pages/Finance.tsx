@@ -449,7 +449,7 @@ export function Finance() {
         </div>
         <button onClick={() => navigate('/approvals')} className="bg-aims-navy text-white rounded-xl p-4 shadow-sm text-left hover:bg-aims-navy/90 transition-colors flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-white/15 flex items-center justify-center"><span className="material-symbols-outlined text-white text-[20px]">approval</span></div>
-          <div><p className="text-sm font-extrabold">Open Approvals Queue</p><p className="text-[10px] text-white/80">Review requisitions & flags</p></div>
+          <div><p className="text-sm font-extrabold">Open Approvals Queue</p><p className="text-[10px] text-white">Review requisitions & flags</p></div>
         </button>
       </div>
 

@@ -42,13 +42,13 @@ export function PageHero({ title, subtitle, icon, actions, meta, className }: Pa
         )}
         <div className="min-w-0">
           <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight truncate">{title}</h1>
-          {subtitle && <p className="text-[11px] sm:text-xs font-medium text-white/75 leading-snug truncate">{subtitle}</p>}
+          {subtitle && <p className="text-[11px] sm:text-xs font-semibold text-white leading-snug truncate">{subtitle}</p>}
         </div>
       </div>
 
       {(actions || meta) && (
         <div className="flex items-center gap-2 shrink-0">
-          {meta && <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-white/60">{meta}</span>}
+          {meta && <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-white">{meta}</span>}
           {actions}
         </div>
       )}

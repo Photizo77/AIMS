@@ -101,7 +101,7 @@ export function ProposalWorkspace({ grantId }: { grantId: string }) {
             >
               {d.title}
               {(proposal.sections.find((s) => s.key === d.key)?.content.length ?? 0) > 40 && (
-                <span className={cn('block text-[9px] font-semibold mt-0.5', activeKey === d.key ? 'text-white/70' : 'text-aims-green')}>✓ drafted</span>
+                <span className={cn('block text-[9px] font-semibold mt-0.5', activeKey === d.key ? 'text-white' : 'text-aims-green')}>✓ drafted</span>
               )}
             </button>
           ))}

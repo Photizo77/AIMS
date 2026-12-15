@@ -42,7 +42,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between sticky top-0">
           <h3 className="text-sm font-bold text-white">{title}</h3>
-          <button onClick={onClose} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+          <button onClick={onClose} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -534,12 +534,12 @@ export function InventoryHub() {
             <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between sticky top-0">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[10px] font-bold text-white/70 font-mono">{assetDetail.tag}</span>
+                  <span className="text-[10px] font-bold text-white font-mono">{assetDetail.tag}</span>
                   <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/15 uppercase">{assetDetail.category}</span>
                 </div>
                 <h3 className="text-lg font-extrabold">{assetDetail.name}</h3>
               </div>
-              <button onClick={() => setAssetDetail(null)} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+              <button onClick={() => setAssetDetail(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
             </div>
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">

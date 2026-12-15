@@ -371,7 +371,7 @@ export function EmailPage() {
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-aims-navy rounded-t-xl">
               <h3 className="text-sm font-bold text-white">New Message</h3>
-              <button onClick={() => setShowComposer(false)} className="p-1 rounded hover:bg-white/20 text-white/80 hover:text-white"><span className="material-symbols-outlined text-[18px]">close</span></button>
+              <button onClick={() => setShowComposer(false)} className="p-1 rounded hover:bg-white/20 text-white hover:text-white"><span className="material-symbols-outlined text-[18px]">close</span></button>
             </div>
 
             {/* Fields */}

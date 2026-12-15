@@ -379,11 +379,11 @@ export function Grants() {
             <div className="bg-grad-navy px-6 py-4 text-white shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-aims-mint flex items-center gap-1.5"><span className="material-symbols-outlined text-[14px]">volunteer_activism</span>Add Grant Opportunity</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-white flex items-center gap-1.5"><span className="material-symbols-outlined text-[14px]">volunteer_activism</span>Add Grant Opportunity</p>
                   <h2 className="text-lg font-extrabold text-white mt-0.5">New Grant</h2>
-                  <p className="text-xs text-white/85">Added to the shared pipeline — the whole grants team can see it, add resources and comment</p>
+                  <p className="text-xs text-white">Added to the shared pipeline — the whole grants team can see it, add resources and comment</p>
                 </div>
-                <button onClick={() => setShowAdd(false)} className="text-white/80 hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
+                <button onClick={() => setShowAdd(false)} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
               </div>
             </div>
             <div className="p-5 space-y-4 overflow-y-auto">

@@ -35,21 +35,10 @@ export interface CdFlag {
   resolutionNote?: string;
 }
 
-const SEED: CdFlag[] = [
-  {
-    id: 'flag-1',
-    recordLabel: 'General Program Review — Expansion into Northern Zone',
-    sourceModule: 'grants',
-    note: 'Please review strategy alignment with new donor opportunities before proceeding.',
-    raisedBy: 'Company Administrator (CD)',
-    raisedAt: new Date(Date.now() - 3600000).toISOString(),
-    priority: 'critical',
-    status: 'open',
-  },
-];
 
 const persisted = loadJSON<CdFlag[] | null>(STORAGE_KEYS.flags, null);
-let flags: CdFlag[] = (persisted && persisted.length > 0 ? persisted : SEED).map((f) => ({ ...f }));
+// No seeded flags — the old 'Northern Zone' sample (id flag-1) is dropped if a browser still holds it.
+let flags: CdFlag[] = (persisted ?? []).filter((f) => f.id !== 'flag-1').map((f) => ({ ...f }));
 
 function persist(): void {
   saveJSON(STORAGE_KEYS.flags, flags);

@@ -95,13 +95,13 @@ function RequisitionDetailModal({ req, onClose }: { req: Requisition; onClose: (
         <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between sticky top-0">
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="text-[10px] font-bold text-white/70 font-mono">{req.id}</span>
+              <span className="text-[10px] font-bold text-white font-mono">{req.id}</span>
               <span className={cn('text-[9px] font-bold px-1.5 py-0.5 rounded uppercase', STATUS_BADGE[req.status].cls)}>{STATUS_BADGE[req.status].label}</span>
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15">{req.dept}</span>
             </div>
             <h3 className="text-lg font-extrabold">{req.title}</h3>
           </div>
-          <button onClick={onClose} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={onClose} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
 
         <div className="p-6 space-y-5">

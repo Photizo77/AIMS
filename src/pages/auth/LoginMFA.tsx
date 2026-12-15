@@ -153,7 +153,7 @@ export function LoginMFA() {
                   <h1 className="text-[32px] sm:text-[36px] leading-[42px] sm:leading-[44px] tracking-[-0.02em] font-bold text-white">
                     ARDHI drives community resilience through advocacy and systems innovations.
                   </h1>
-                  <p className="text-[15px] sm:text-[16px] leading-6 text-white/85 mt-4">
+                  <p className="text-[15px] sm:text-[16px] leading-6 text-white mt-4">
                     In the areas of agriculture and food security, waste management, disaster preparedness, and land governance across East Africa.
                   </p>
                 </div>
@@ -173,7 +173,7 @@ export function LoginMFA() {
                   <div className="flex flex-col justify-center min-w-0">
                     <span className="text-[11px] leading-4 tracking-[0.06em] font-bold uppercase text-login-on-primary-container">Community &amp; Youth Dispatch</span>
                     <span className="text-[16px] leading-[22px] font-semibold text-white mt-0.5">Climate Education in Secondary Schools</span>
-                    <div className="flex items-center gap-2 mt-1.5 text-white/80 text-[13px] leading-[18px] flex-wrap">
+                    <div className="flex items-center gap-2 mt-1.5 text-white text-[13px] leading-[18px] flex-wrap">
                       <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">recycling</span>Active in 14 Schools</span>
                       <span>•</span>
                       <span className="flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">school</span>Waste Sorting Initiative</span>
@@ -188,7 +188,7 @@ export function LoginMFA() {
                   {IMPACT.map((s) => (
                     <div key={s.label} className="flex flex-col">
                       <span className="text-[24px] sm:text-[28px] leading-9 font-bold text-white tracking-[-0.02em]">{s.value}</span>
-                      <span className="text-[13px] leading-[18px] text-white/75 mt-0.5">{s.label}</span>
+                      <span className="text-[13px] leading-[18px] text-white mt-0.5">{s.label}</span>
                     </div>
                   ))}
                 </div>

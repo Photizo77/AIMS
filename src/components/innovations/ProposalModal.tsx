@@ -86,13 +86,13 @@ export function ProposalModal({ open, editing, creatorName, onClose, onSaved }: 
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="bg-grad-navy px-6 py-4 text-white shrink-0 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-aims-mint flex items-center gap-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-white flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[14px]">lightbulb</span>{editing ? 'Revise Innovation Proposal' : 'New Innovation'}
             </p>
             <h2 className="text-lg font-extrabold text-white mt-0.5">{editing ? 'Update proposal after feedback' : 'Innovation Project Proposal'}</h2>
-            <p className="text-xs text-white/85">Stored in aims_projects as a {editing ? 'revision' : 'draft'} — submit for CD/ED review when ready</p>
+            <p className="text-xs text-white">Stored in aims_projects as a {editing ? 'revision' : 'draft'} — submit for CD/ED review when ready</p>
           </div>
-          <button onClick={onClose} className="text-white/80 hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
+          <button onClick={onClose} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">

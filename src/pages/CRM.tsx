@@ -135,9 +135,9 @@ export function CRM() {
             <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-sm font-bold text-white">{editingId ? 'Edit Contact' : 'Add New Contact'}</h3>
-                <p className="text-[11px] text-white/70">{editingId ? 'Update the relationship record.' : 'Register a donor, partner, government contact, media or vendor.'}</p>
+                <p className="text-[11px] text-white">{editingId ? 'Update the relationship record.' : 'Register a donor, partner, government contact, media or vendor.'}</p>
               </div>
-              <button onClick={() => setShowForm(false)} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+              <button onClick={() => setShowForm(false)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
             </div>
             <div className="p-5 space-y-4 overflow-y-auto">
               {/* Section A — type & identification */}

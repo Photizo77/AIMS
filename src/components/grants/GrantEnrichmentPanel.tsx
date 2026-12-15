@@ -67,7 +67,7 @@ export function GrantEnrichmentPanel({ onApply, compact }: GrantEnrichmentPanelP
         <p className="text-xs font-extrabold text-white flex items-center gap-1.5">
           <span className="material-symbols-outlined text-[16px] text-aims-mint">auto_awesome</span>Grant URL Enrichment
         </p>
-        <span className="text-[9px] font-bold uppercase tracking-wide text-white/70">Strict extraction · no guessing</span>
+        <span className="text-[9px] font-bold uppercase tracking-wide text-white">Strict extraction · no guessing</span>
       </div>
       <div className="p-3 space-y-2 bg-white">
         <div className="flex gap-2">

@@ -449,12 +449,12 @@ function FeedInner({ user }: { user: FeedUser }) {
                         )}
                         {msg.attachment && (
                           <div className={cn('mt-2 inline-flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors', isMe ? 'bg-white/10 border-white/20 hover:bg-white/20' : 'bg-slate-50 border-slate-200 hover:bg-slate-100')}>
-                            <span className={cn('material-symbols-outlined text-[16px]', isMe ? 'text-white/80' : 'text-slate-400')}>
+                            <span className={cn('material-symbols-outlined text-[16px]', isMe ? 'text-white' : 'text-slate-400')}>
                               {msg.attachment.type === 'PDF' ? 'picture_as_pdf' : msg.attachment.type === 'ZIP' ? 'folder_zip' : 'image'}
                             </span>
                             <div>
                               <p className={cn('text-xs font-bold', isMe ? 'text-white' : 'text-slate-900')}>{msg.attachment.name}</p>
-                              <p className={cn('text-[10px]', isMe ? 'text-white/60' : 'text-slate-400')}>{msg.attachment.size}</p>
+                              <p className={cn('text-[10px]', isMe ? 'text-white' : 'text-slate-400')}>{msg.attachment.size}</p>
                             </div>
                           </div>
                         )}

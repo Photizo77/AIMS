@@ -34,12 +34,12 @@ export function FormLibraryModal() {
         <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold text-white/70 font-mono">FORM-{form.code}</span>
+              <span className="text-[10px] font-bold text-white font-mono">FORM-{form.code}</span>
               {form.confidentiality && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/15">{form.confidentiality}</span>}
             </div>
             <h3 className="text-lg font-extrabold">{form.title}</h3>
           </div>
-          <button onClick={() => setForm(null)} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={() => setForm(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
           {form.instructions && (

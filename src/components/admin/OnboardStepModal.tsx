@@ -148,10 +148,10 @@ export function OnboardStepModal({
             <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0"><span className="material-symbols-outlined text-[20px]">{meta.icon}</span></span>
             <div>
               <h3 className="text-sm font-bold text-white">{meta.title}</h3>
-              <p className="text-[11px] text-white/75 mt-0.5">{onboardee.name}</p>
+              <p className="text-[11px] text-white mt-0.5">{onboardee.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white/80 hover:text-white shrink-0"><span className="material-symbols-outlined text-[20px]">close</span></button>
+          <button onClick={onClose} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined text-[20px]">close</span></button>
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">

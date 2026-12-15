@@ -4,18 +4,22 @@ import { cn } from '@/lib/utils';
 import { useNotifications } from '@/context/NotificationContext';
 import { downloadFile } from '@/lib/storage';
 import { listDocs, docRecordSheet } from '@/services/docService';
-import { exportRecordSheet } from '@/lib/export';
 
-const QUICK_DOCS = [
-  { id: 'd18', title: 'Leave Request Form', fileType: 'PDF', size: '120 KB', icon: 'picture_as_pdf', color: 'text-red-500' },
-  { id: 'd19', title: 'Requisition Form Template', fileType: 'DOCX', size: '95 KB', icon: 'description', color: 'text-blue-600' },
-  { id: 'd20', title: 'Employee Handbook SOP', fileType: 'PDF', size: '3.4 MB', icon: 'picture_as_pdf', color: 'text-red-500' },
-  { id: 'd21', title: 'ARDHI Brand Assets', fileType: 'ZIP', size: '18 MB', icon: 'folder_zip', color: 'text-orange-500' },
-];
+const ICONS: Record<string, { icon: string; color: string }> = {
+  PDF: { icon: 'picture_as_pdf', color: 'text-red-500' },
+  DOCX: { icon: 'description', color: 'text-blue-600' },
+  XLSX: { icon: 'table_chart', color: 'text-[#0F6B3E]' },
+  ZIP: { icon: 'folder_zip', color: 'text-orange-500' },
+};
 
 export function SharedLibraryWidget() {
   const navigate = useNavigate();
   const { showToast } = useNotifications();
+  // Real shared-reference documents only — newest first, four at most.
+  const docs = listDocs()
+    .filter((d) => d.category === 'shared_reference')
+    .sort((x, y) => y.uploadedAt.localeCompare(x.uploadedAt))
+    .slice(0, 4);
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
@@ -24,7 +28,7 @@ export function SharedLibraryWidget() {
           <span className="material-symbols-outlined text-[#0F6B3E] text-[22px]">local_library</span>
           <div>
             <h3 className="text-base font-bold text-slate-900">Shared Reference Library</h3>
-            <p className="text-xs text-slate-500">Quick access — available to all roles</p>
+            <p className="text-xs font-semibold text-slate-500">Quick access — available to all roles</p>
           </div>
         </div>
         <button
@@ -35,36 +39,32 @@ export function SharedLibraryWidget() {
         </button>
       </div>
 
+      {docs.length === 0 ? (
+        <p className="text-xs font-semibold text-slate-400 py-6 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">Documents shared with all roles appear here once they're uploaded to the Documents hub.</p>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {QUICK_DOCS.map((doc) => (
+        {docs.map((doc) => {
+          const look = ICONS[doc.fileType.toUpperCase()] ?? { icon: 'draft', color: 'text-slate-500' };
+          return (
           <button
             key={doc.id}
             onClick={() => {
-              const real = listDocs().find((d) => d.id === doc.id);
-              if (real) {
-                downloadFile(`${real.title.replace(/\.[^.]+$/, '')}.txt`, docRecordSheet(real), 'text/plain;charset=utf-8');
-              } else {
-                exportRecordSheet(doc.title, 'Shared Reference Document', [['Title', doc.title], ['Type', doc.fileType], ['Size', doc.size]]);
-              }
-              showToast({ title: 'Download Started', message: doc.title, type: 'success' });
+              downloadFile(`${doc.title.replace(/\.[^.]+$/, '')}.txt`, docRecordSheet(doc), 'text/plain;charset=utf-8');
+              showToast({ title: 'Download started', message: doc.title, type: 'success' });
             }}
             className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-100 hover:bg-slate-50 hover:border-[#0F6B3E]/30 transition-colors text-left group"
           >
-            <span className={cn('material-symbols-outlined text-[20px] flex-shrink-0', doc.color)}>
-              {doc.icon}
-            </span>
+            <span className={cn('material-symbols-outlined text-[20px] flex-shrink-0', look.color)}>{look.icon}</span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-900 truncate group-hover:text-[#0F6B3E] transition-colors">
-                {doc.title}
-              </p>
-              <p className="text-[10px] text-slate-400">{doc.fileType} • {doc.size}</p>
+              <p className="text-xs font-bold text-slate-900 truncate group-hover:text-[#0F6B3E] transition-colors">{doc.title}</p>
+              <p className="text-[10px] font-semibold text-slate-400">{doc.fileType} • {doc.fileSize}</p>
             </div>
-            <span className="material-symbols-outlined text-[16px] text-slate-300 group-hover:text-[#0F6B3E] flex-shrink-0">
-              download
-            </span>
+            <span className="material-symbols-outlined text-[16px] text-slate-300 group-hover:text-[#0F6B3E] flex-shrink-0">download</span>
           </button>
-        ))}
+          );
+        })}
       </div>
+      )}
     </div>
   );
 }

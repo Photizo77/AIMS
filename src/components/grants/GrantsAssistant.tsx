@@ -260,7 +260,7 @@ export function GrantsAssistant() {
               </div>
               <div>
                 <p className="text-sm font-extrabold leading-tight">ARDHI Grants Assistant</p>
-                <p className="text-[10px] text-white/80 leading-tight flex items-center gap-1">
+                <p className="text-[10px] text-white leading-tight flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-aims-green inline-block" />
                   Tuned on ARDHI docs & grants tracker
                 </p>
@@ -277,7 +277,7 @@ export function GrantsAssistant() {
                   <option key={m.id} value={m.id} title={`${m.hint}`}>{m.label}</option>
                 ))}
               </select>
-              <button onClick={closeAssistant} title="Close assistant" className="p-1 rounded hover:bg-white/20 text-white/80 hover:text-white transition-colors">
+              <button onClick={closeAssistant} title="Close assistant" className="p-1 rounded hover:bg-white/20 text-white hover:text-white transition-colors">
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>

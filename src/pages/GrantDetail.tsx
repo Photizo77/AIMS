@@ -259,10 +259,10 @@ export function GrantDetail() {
               {isUnassigned && <span className="text-xs font-bold px-2 py-0.5 rounded bg-aims-orange text-white">Unassigned</span>}
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-white mb-1">{grant.title}</h1>
-            <p className="text-sm text-white/80">{grant.funder} • {grant.pillar} • ID: {grant.id}</p>
+            <p className="text-sm text-white">{grant.funder} • {grant.pillar} • ID: {grant.id}</p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] font-bold text-white/60 uppercase tracking-wider">Requested</p>
+            <p className="text-[10px] font-bold text-white uppercase tracking-wider">Requested</p>
             <p className="text-xl font-extrabold text-white">{formatCurrency(grant.amountRequested)}</p>
             {grant.amountAwarded && <p className="text-xs text-aims-green font-bold mt-0.5">Awarded: {formatCurrency(grant.amountAwarded)}</p>}
           </div>
@@ -308,7 +308,7 @@ export function GrantDetail() {
             </>
           )}
           {writerLocked && (
-            <span className="text-[11px] text-white/70 flex items-center gap-1">
+            <span className="text-[11px] text-white flex items-center gap-1">
               <span className="material-symbols-outlined text-[14px]">lock</span>Read-only — awaiting ED decision
             </span>
           )}

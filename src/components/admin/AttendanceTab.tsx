@@ -239,9 +239,9 @@ export function AttendanceTab() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900 mb-4">Confirm Check-In</h3>
                 <div className="bg-aims-navy p-4 rounded-xl mb-4">
-                  <p className="text-[10px] font-bold text-white/60 uppercase mb-1">Location Verified</p>
+                  <p className="text-[10px] font-bold text-white uppercase mb-1">Location Verified</p>
                   <p className="text-sm font-mono font-bold text-white">{gpsCoords}</p>
-                  <p className="text-xs text-white/70 mt-1">Type: <span className="font-bold capitalize text-white">{locationType}</span></p>
+                  <p className="text-xs text-white mt-1">Type: <span className="font-bold capitalize text-white">{locationType}</span></p>
                 </div>
                 <div className="flex gap-3">
                   <button onClick={resetModal} className="flex-1 py-2.5 border border-slate-200 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>

@@ -185,7 +185,7 @@ export function LeaveTab() {
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">File Leave Request</h3>
-              <button onClick={() => setShowFile(false)} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+              <button onClick={() => setShowFile(false)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const req = fileLeaveRequest({ name: f.get('name') as string, type: f.get('type') as string, days: Number(f.get('days')) || 1, period: f.get('period') as string }); setShowFile(false); showToast({ title: req.status === 'approved' ? 'Leave Auto-Approved' : 'Leave Request Filed', message: `${req.name} ${req.status === 'approved' ? 'approved automatically (under 2 days).' : '— pending or routed for review.'}`, type: 'success' }); }} className="p-5 space-y-3">
               <div>

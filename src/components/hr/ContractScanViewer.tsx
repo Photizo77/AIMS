@@ -53,11 +53,11 @@ export function ContractScanViewer({ contract, canManage, onClose, onChanged }: 
         {/* Header */}
         <div className="px-5 py-4 bg-aims-navy text-white flex items-center justify-between shrink-0">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-white/70 uppercase tracking-wider">Scanned Employment Contract</p>
+            <p className="text-[10px] font-bold text-white uppercase tracking-wider">Scanned Employment Contract</p>
             <h3 className="text-sm font-extrabold truncate">{contract.employeeName} — {contract.type} contract</h3>
-            <p className="text-[11px] text-white/70">{contract.startDate}{contract.endDate ? ` → ${contract.endDate}` : ' (open-ended)'} · {contract.status}</p>
+            <p className="text-[11px] text-white">{contract.startDate}{contract.endDate ? ` → ${contract.endDate}` : ' (open-ended)'} · {contract.status}</p>
           </div>
-          <button onClick={onClose} className="text-white/80 hover:text-white shrink-0"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={onClose} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">

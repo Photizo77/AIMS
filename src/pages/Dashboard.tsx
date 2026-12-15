@@ -11,7 +11,7 @@ import { attendanceGet } from '@/services/attendanceService';
 import { leaveGet } from '@/services/leaveService';
 import { contractGet } from '@/services/contractService';
 import { getDirectoryEntries, listPendingSubmissions } from '@/services/employeeService';
-import { CHIP, ACCENT, FILL, type ColorKey } from '@/lib/uiTheme';
+import { CHIP, ACCENT, type ColorKey } from '@/lib/uiTheme';
 import { ExecutiveBrief } from '@/components/ai/ExecutiveBrief';
 import { useNotifications } from '@/context/NotificationContext';
 import { PayslipReviewPanel } from '@/components/admin/PayslipReviewPanel';
@@ -33,6 +33,8 @@ import { inventoryGet } from '@/services/inventoryService';
 import { ACTIVE_STAFF } from '@/data/roster';
 import { DATA_VAULT_VERSION, DATA_VAULT_BASELINE } from '@/lib/storage';
 import { GRANT_STAGES, daysUntil } from '@/data/grants';
+import { KpiTiles, VisualCard, GreenPill, FunnelChart, GreenDonut, GreenBars, CheckInHeatmap } from '@/components/dashboard/ExecVisuals';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 
 // ── Company feed (persisted) ──
@@ -67,15 +69,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   return (<div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm"><div className="mb-4"><h3 className="text-base font-bold text-slate-900">{title}</h3>{subtitle && <p className="text-xs font-semibold text-slate-500 mt-0.5">{subtitle}</p>}</div>{children}</div>);
 }
 
-function Bar({ label, value, max, display, color }: { label: string; value: number; max: number; display: string; color: ColorKey }) {
-  const pct = Math.max(3, Math.min(100, (value / max) * 100));
-  return (
-    <div>
-      <div className="flex justify-between items-center mb-1.5"><span className="text-sm font-semibold text-slate-700">{label}</span><span className="text-sm font-extrabold text-slate-900">{display}</span></div>
-      <div className="w-full bg-slate-100 rounded-full h-2.5"><div className={cn('h-2.5 rounded-full', FILL[color])} style={{ width: `${pct}%` }} /></div>
-    </div>
-  );
-}
 
 interface SavedPreset { id: string; name: string; filters: Record<string, string>; }
 
@@ -275,7 +268,6 @@ export function Dashboard() {
 function CDDashboard() {
   useLiveData(); // every stored value below re-renders on any AIMS write
   const navigate = useNavigate();
-  const [approvalFilters, setApprovalFilters] = useState<Record<string, string>>({});
 
   // ── LIVE aggregates — real stores only, zero until you enter data ──
   const usd = (n: number) => (n >= 1000000 ? `$${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `$${(n / 1000).toFixed(0)}K` : `$${n}`);
@@ -317,37 +309,55 @@ function CDDashboard() {
     status: r.status === 'pushed' ? 'ED Review' : r.status === 'approved' ? 'Awaiting Finance' : r.status,
     daysInQueue: r.daysInStatus ?? 0,
   }));
-  const filteredCdApprovals = cdApprovals.filter((item) => {
-    const q = (approvalFilters.keyword ?? '').toLowerCase();
-    if (q && !item.title.toLowerCase().includes(q) && !item.id.toLowerCase().includes(q)) return false;
-    if (approvalFilters.status && item.status !== approvalFilters.status) return false;
-    return true;
+  const { filtered: filteredCdApprovals, bar: cdApprovalsBar } = useAdvancedFilter(cdApprovals, {
+    id: 'cd-dashboard-approvals', placeholder: 'Search title or ID…',
+    search: (i) => `${i.title} ${i.id}`,
+    fields: [{ key: 'status', label: 'Status', get: (i) => i.status }],
+    exportRow: (i) => ({ ID: i.id, Title: i.title, Type: i.type, Amount: i.amount, Status: i.status, 'Days in queue': i.daysInQueue }),
   });
+  const cdFunnel = GRANT_STAGES.filter((st) => st.key !== 'declined').map((st) => {
+    const inStage = grantService.getCurrentGrants().filter((g) => g.stage === st.key);
+    const total = inStage.reduce((sum, g) => sum + (g.amountRequested ?? 0), 0);
+    return { label: st.label, count: inStage.length, detail: total > 0 ? ugx(total) : undefined };
+  });
+  const cdBudgetUse = financeService.getBudgets().map((b) => ({ label: b.dept, value: b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0, display: `${b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0}%` }));
+  const cdCheckIns = attendanceGet.history().filter((h) => h.checkIn && /^\d{1,2}:\d{2}/.test(h.checkIn)).map((h) => ({ date: h.date, time: h.checkIn }));
+  const projectsByStage = Object.entries(execProjects.reduce<Record<string, number>>((acc, p) => { acc[p.stage] = (acc[p.stage] ?? 0) + 1; return acc; }, {})).map(([label, value]) => ({ label, value }));
   return (
     <div className="space-y-6">
       <PageHero title="Country Director Dashboard" subtitle="Strategic oversight & governance — view everything, flag for the ED, approve nothing" icon="dashboard" />
-      {/* At a Glance strip — stat cards lead the page (no hero banner) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <button onClick={() => navigate('/attendance')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-green p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Attendance Today</p>
-          <p className="text-2xl font-extrabold text-aims-green mt-1">{presentToday}/{headcount}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">{remoteToday} remote · {lateToday} late · {onLeaveToday} leave · {absentToday} absent · <span className="text-aims-green font-bold group-hover:underline">oversight</span></p>
-        </button>
-        <button onClick={() => navigate('/finance/analytics')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-mint p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Income (YTD)</p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{usd(finIncome)}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">aims_finance · USD · <span className="text-aims-navy font-bold group-hover:underline">analytics</span></p>
-        </button>
-        <button onClick={() => openFlagForED({ recordLabel: 'General — Country Director Review', sourceModule: 'dashboard' })} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-orange p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unresolved Flags</p>
-          <p className="text-2xl font-extrabold text-aims-orange mt-1">{flagService.getOpenFlags().length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">priority interrupts · <span className="text-aims-orange font-bold group-hover:underline">Raise new</span></p>
-        </button>
-        <button onClick={() => navigate('/approvals?view=readonly')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-navy p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Requisitions In Flight</p>
-          <p className="text-2xl font-extrabold text-aims-navy mt-1">{queueReqs.length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">{queueReqs.length === 0 ? 'none awaiting decision' : 'with ED / awaiting finance'} · <span className="text-aims-navy font-bold group-hover:underline">track</span></p>
-        </button>
+      <KpiTiles tiles={[
+        { label: 'Present today', value: `${presentToday}/${headcount}`, sub: `${remoteToday} remote · ${lateToday} late · ${onLeaveToday} on leave`, icon: 'groups', onClick: () => navigate('/attendance') },
+        { label: 'Secured funding', value: ugx(securedValue), sub: `${ugx(pipelineValue)} in pipeline`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
+        { label: 'Requisitions in flight', value: queueReqs.length, sub: 'with ED or awaiting Finance', icon: 'receipt_long', onClick: () => navigate('/approvals?view=readonly') },
+        { label: 'Open flags', value: flagService.getOpenFlags().length, sub: 'Raise a new flag', icon: 'flag', onClick: () => openFlagForED({ recordLabel: 'General — Country Director Review', sourceModule: 'dashboard' }) },
+      ]} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <VisualCard className="lg:col-span-3" title="Grant pipeline" subtitle={`Live grants by stage${grantsDue7d > 0 ? ` · ${grantsDue7d} due within 7 days` : ''}${winRate !== null ? ` · ${winRate}% win rate` : ''}`} action={<GreenPill onClick={() => navigate('/grants')}>Open grants</GreenPill>}>
+          <FunnelChart stages={cdFunnel} onStage={() => navigate('/grants')} />
+        </VisualCard>
+        <VisualCard className="lg:col-span-2" title="Staff today" subtitle="Where the team is right now">
+          <GreenDonut slices={[{ label: 'In office', value: presentToday - remoteToday }, { label: 'Remote', value: remoteToday }, { label: 'On leave', value: onLeaveToday }, { label: 'Absent', value: absentToday }]} centerLabel="staff" empty="No attendance recorded today yet." />
+        </VisualCard>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VisualCard title="Income and spending" subtitle={`Recorded by Finance (USD)${finIncome || finExpense ? ` · net ${usd(finNet)}` : ''}`} action={<GreenPill onClick={() => navigate('/finance/analytics')}>Analytics</GreenPill>}>
+          <GreenBars data={[{ label: 'Income', value: finIncome, display: usd(finIncome) }, { label: 'Spending', value: finExpense, display: usd(finExpense) }]} empty="Appears once Finance records income and spending." height={140} />
+        </VisualCard>
+        <VisualCard title="Budget use by department" subtitle="Share of each budget spent so far">
+          <GreenBars data={cdBudgetUse} empty="Budgets appear here once Finance records them." />
+        </VisualCard>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VisualCard title="Check-in pattern" subtitle="When staff check in, by weekday and hour">
+          <CheckInHeatmap checkIns={cdCheckIns} empty="The pattern builds up as staff check in." />
+        </VisualCard>
+        <VisualCard title="Innovation projects" subtitle={`By stage${stalledCount > 0 ? ` · ${stalledCount} stalled` : ''}`} action={<GreenPill onClick={() => navigate('/innovations')}>Open</GreenPill>}>
+          <GreenDonut slices={projectsByStage} centerLabel="projects" empty="Approved projects appear here once entered." />
+        </VisualCard>
       </div>
 
       {/* AI insight strip — compact, immediately after the stats */}
@@ -356,7 +366,7 @@ function CDDashboard() {
       <SharedLibraryWidget />
 
       <Section title="Approvals in Progress" subtitle="Visibility into ED's review pipeline — read only">
-        <AdvancedFilterBar dateLabel="Submitted" statusOptions={['ED Review', 'Awaiting Finance', 'Awaiting HR', 'Disbursed']} onFilterChange={setApprovalFilters} ownerOptions={['Finance Dept', 'HR Admin', 'Grants Team', 'Procurement']} showAmountRange exportRows={filteredCdApprovals} exportFileName="cd-approvals-in-progress" />
+        {cdApprovalsBar}
         {filteredCdApprovals.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-400 italic bg-slate-50 rounded-xl border border-slate-100">No requisitions in the approval pipeline yet — they appear here live as Finance pushes them to the ED.</div>
         ) : (
@@ -373,24 +383,13 @@ function CDDashboard() {
           </div>
         )}
       </Section>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Section title="Grant Portfolio" subtitle={`Secured funding vs. pipeline opportunities — live from aims_grants${grantsDue7d > 0 ? ` · ${grantsDue7d} due within 7 days` : ''}`}>
-          <div className="space-y-5"><Bar label="Secured Funding" value={securedValue} max={Math.max(securedValue, pipelineValue, 1)} display={securedValue > 0 ? ugx(securedValue) : 'UGX 0 — none yet'} color="navy" /><Bar label="Pipeline Opportunities" value={pipelineValue} max={Math.max(securedValue, pipelineValue, 1)} display={pipelineValue > 0 ? ugx(pipelineValue) : 'UGX 0 — none yet'} color="mint" /></div>
-          <div className="mt-5 pt-4 border-t border-slate-100 flex justify-between"><span className="text-sm font-semibold text-slate-600">Win Rate (YTD)</span><span className="text-xl font-extrabold text-aims-green">{winRate === null ? '—' : `${winRate}%`}</span></div>
-          {openGrants.length === 0 && <p className="text-[10px] text-slate-400 italic mt-2">No grants recorded yet — they appear here once the team enters grant data.</p>}
-        </Section>
-        <Section title="Financial Health" subtitle="Consolidated income vs. expenditure — live from aims_finance (USD)">
-          <div className="space-y-5"><Bar label="Total Income" value={finIncome} max={Math.max(finIncome, finExpense, 1)} display={finIncome > 0 ? usd(finIncome) : '$0 — none yet'} color="green" /><Bar label="Total Expenditure" value={finExpense} max={Math.max(finIncome, finExpense, 1)} display={finExpense > 0 ? usd(finExpense) : '$0 — none yet'} color="orange" /></div>
-          <div className="mt-5 pt-4 border-t border-slate-100 flex justify-between"><span className="text-sm font-semibold text-slate-600">Net Surplus</span><span className={cn('text-xl font-extrabold', finNet >= 0 ? 'text-aims-green' : 'text-red-500')}>{finIncome === 0 && finExpense === 0 ? '—' : usd(finNet)}</span></div>
-        </Section>
-      </div>
       <Section title="HR & Admin Summary" subtitle="Workforce indicators — no individual record access">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100"><p className="text-xs text-slate-500 mb-1">Total Headcount</p><p className="text-2xl font-extrabold text-slate-900">{headcount}</p>{onboardingCount > 0 && <p className="text-[10px] text-aims-orange mt-0.5">{onboardingCount} new hire(s) in onboarding</p>}</div>
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100"><p className="text-xs text-slate-500 mb-1">Contracts Renewing</p><p className="text-2xl font-extrabold text-aims-orange">{renewalsDueCount}</p></div>
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100"><p className="text-xs text-slate-500 mb-1">Leave Requests Pending</p><p className="text-2xl font-extrabold text-aims-green">{leavePendingCount}</p></div>
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100"><p className="text-xs text-slate-500 mb-1">Present Today</p><p className="text-2xl font-extrabold text-aims-navy">{presentToday}/{headcount}</p></div>
-        </div>
+        <KpiTiles tiles={[
+          { label: 'Headcount', value: headcount, sub: onboardingCount > 0 ? `${onboardingCount} onboarding` : 'active staff', icon: 'badge' },
+          { label: 'Contracts renewing', value: renewalsDueCount, sub: 'expiring or expired', icon: 'description' },
+          { label: 'Leave pending', value: leavePendingCount, sub: 'awaiting approval', icon: 'event_available' },
+          { label: 'Present today', value: `${presentToday}/${headcount}`, sub: 'in office or remote', icon: 'how_to_reg' },
+        ]} />
       </Section>
       <Section title="Innovations & Tasks" subtitle={`View-only access to innovation pipeline — live from aims_projects${stalledCount > 0 ? ` · ${stalledCount} stalled` : ''}`}>
         <div className="overflow-x-auto">
@@ -476,7 +475,44 @@ function EDDashboard() {
     showToast({ title: action === 'approved' ? 'Requisition Approved' : 'Requisition Rejected', message: `${id} ${action} with your comment recorded.`, type: action === 'approved' ? 'success' : 'info' });
   };
 
-  const attendanceToday = edAttRows.filter((a) => a.status !== 'absent'); // table shows actual check-ins only — absent staff stay counted in the chips above
+  const attendanceTodayAll = edAttRows.filter((a) => a.status !== 'absent'); // table shows actual check-ins only — absent staff stay counted in the chart above
+
+  // ── Visual data ──
+  const ugxShort = (n: number) => (n >= 1e9 ? `UGX ${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `UGX ${Math.round(n / 1e6)}M` : `UGX ${n.toLocaleString()}`);
+  const liveGrants = grantService.getCurrentGrants();
+  const funnelStages = GRANT_STAGES.filter((st) => st.key !== 'declined').map((st) => {
+    const inStage = liveGrants.filter((g) => g.stage === st.key);
+    const total = inStage.reduce((sum, g) => sum + (g.amountRequested ?? 0), 0);
+    return { label: st.label, count: inStage.length, detail: total > 0 ? ugxShort(total) : undefined };
+  });
+  const pipelineValue = liveGrants.filter((g) => g.stage !== 'awarded' && g.stage !== 'declined').reduce((sum, g) => sum + (g.amountRequested ?? 0), 0);
+  const queueByDept = Object.entries(edQueue.reduce<Record<string, number>>((acc, r) => { acc[r.dept] = (acc[r.dept] ?? 0) + 1; return acc; }, {}))
+    .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+  const budgetUse = financeService.getBudgets().map((b) => ({ label: b.dept, value: b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0, display: `${b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0}%` }));
+  const checkIns = attendanceGet.history().filter((h) => h.checkIn && /^\d{1,2}:\d{2}/.test(h.checkIn)).map((h) => ({ date: h.date, time: h.checkIn }));
+
+  // Working filters (replace the old display-only bars)
+  const { filtered: edQueueView, bar: queueBar } = useAdvancedFilter(edQueue, {
+    id: 'ed-dashboard-queue', placeholder: 'Search title, ID or requester…',
+    search: (r) => `${r.title} ${r.id} ${r.requester} ${r.purpose}`,
+    date: (r) => r.updatedAt, dateLabel: 'Last updated',
+    fields: [
+      { key: 'dept', label: 'Department', get: (r) => r.dept },
+      { key: 'status', label: 'Status', get: (r) => (r.status === 'pushed' ? 'Awaiting your decision' : 'Returned') },
+      { key: 'age', label: 'Waiting', get: (r) => (r.daysInStatus >= 5 ? 'Overdue (5+ days)' : r.daysInStatus >= 3 ? '3–4 days' : 'Under 3 days') },
+    ],
+    amount: { label: 'Amount (UGX)', get: (r) => r.amount },
+    exportRow: (r) => ({ ID: r.id, Title: r.title, Department: r.dept, Requester: r.requester, Amount: r.amount, Status: r.status, 'Days waiting': r.daysInStatus }),
+  });
+  const { filtered: attendanceToday, bar: attendanceBar } = useAdvancedFilter(attendanceTodayAll, {
+    id: 'ed-dashboard-attendance', placeholder: 'Search name or department…',
+    search: (a) => `${a.name} ${a.dept} ${a.location}`,
+    fields: [
+      { key: 'dept', label: 'Department', get: (a) => a.dept },
+      { key: 'status', label: 'Status', get: (a) => a.status },
+    ],
+    exportRow: (a) => ({ Employee: a.name, Department: a.dept, 'Check in': a.checkIn, Status: a.status, Location: a.location }),
+  });
 
   // Company feed — persisted, real posts
   const [feedPosts, setFeedPosts] = useState<FeedPost[]>(() => readFeedPosts());
@@ -495,28 +531,29 @@ function EDDashboard() {
   return (
     <div className="space-y-6">
       <PageHero title="Executive Director Dashboard" subtitle="Operational execution & team leadership — sole approval authority" icon="dashboard" />
-      {/* At a Glance strip — stat cards lead the page (no hero banner) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <button onClick={() => navigate('/approvals')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-orange p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Approvals Pending</p>
-          <p className="text-2xl font-extrabold text-aims-orange mt-1">{edQueue.length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">{edQueue.filter((r) => r.daysInStatus >= 5).length} overdue (SLA aging) · <span className="text-aims-orange font-bold group-hover:underline">open queue</span></p>
-        </button>
-        <button onClick={() => navigate('/attendance')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-green p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Attendance Today</p>
-          <p className="text-2xl font-extrabold text-aims-green mt-1">{attPresentCount}/{edRoster}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">{attLateCount} late · {attLeaveCount} leave · {attAbsentCount} absent · <span className="text-aims-green font-bold group-hover:underline">oversight</span></p>
-        </button>
-        <button onClick={() => navigate('/grants')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-navy p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Grants Due (7d)</p>
-          <p className="text-2xl font-extrabold text-aims-navy mt-1">{edGrantsDue7}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">approaching deadline · <span className="text-aims-navy font-bold group-hover:underline">portfolio</span></p>
-        </button>
-        <button onClick={() => navigate('/approvals')} className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-red-500 p-4 shadow-sm text-left hover:shadow-md transition-shadow group">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">CD Flags Awaiting</p>
-          <p className="text-2xl font-extrabold text-red-500 mt-1">{flagService.getOpenFlags().length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">priority interrupts · <span className="text-red-500 font-bold group-hover:underline">resolve in queue</span></p>
-        </button>
+      <KpiTiles tiles={[
+        { label: 'Awaiting your decision', value: edQueue.length, sub: `${edQueue.filter((r) => r.daysInStatus >= 5).length} overdue`, icon: 'gavel', onClick: () => navigate('/approvals') },
+        { label: 'Grant pipeline', value: pipelineValue > 0 ? ugxShort(pipelineValue) : 'UGX 0', sub: `${edGrantsDue7} due in 7 days`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
+        { label: 'Present today', value: `${attPresentCount}/${edRoster}`, sub: `${attLateCount} late · ${attLeaveCount} on leave`, icon: 'groups', onClick: () => navigate('/attendance') },
+        { label: 'CD flags', value: flagService.getOpenFlags().length, sub: 'priority interrupts', icon: 'flag', onClick: () => navigate('/approvals') },
+      ]} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <VisualCard className="lg:col-span-3" title="Grant pipeline" subtitle="Live grants by stage" action={<GreenPill onClick={() => navigate('/grants')}>Open grants</GreenPill>}>
+          <FunnelChart stages={funnelStages} onStage={() => navigate('/grants')} />
+        </VisualCard>
+        <VisualCard className="lg:col-span-2" title="Decision queue" subtitle="Requisitions waiting, by department">
+          <GreenDonut slices={queueByDept} centerLabel="waiting" empty="Nothing is waiting for your decision." />
+        </VisualCard>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VisualCard title="Budget use by department" subtitle="Share of each budget spent so far" action={<GreenPill onClick={() => navigate('/finance')}>Finance</GreenPill>}>
+          <GreenBars data={budgetUse} empty="Budgets appear here once Finance records them." />
+        </VisualCard>
+        <VisualCard title="Check-in pattern" subtitle="When staff check in, by weekday and hour" action={<GreenPill onClick={() => navigate('/attendance')}>Attendance</GreenPill>}>
+          <CheckInHeatmap checkIns={checkIns} empty="The pattern builds up as staff check in." />
+        </VisualCard>
       </div>
 
       {/* AI insight strip — compact, immediately after the stats */}
@@ -559,12 +596,12 @@ function EDDashboard() {
       </Section>
 
       <Section title="Your Pending Approvals" subtitle="Requisitions awaiting your decision — approve or reject straight from the live queue">
-        <AdvancedFilterBar dateLabel="Submitted" statusOptions={['Awaiting Your Decision', 'Overdue', 'You Approved', 'You Rejected', 'Disbursed']} ownerOptions={['Finance Dept', 'HR Admin', 'Grants Team', 'Procurement', 'Innovation']} showAmountRange exportRows={edQueue.map((r) => ({ id: r.id, title: r.title, department: r.dept, requester: r.requester, amount: `UGX ${r.amount.toLocaleString()}`, status: r.status, daysInStatus: r.daysInStatus }))} exportFileName="ed-pending-approvals" />
+        {queueBar}
         {edQueue.length === 0 && (
           <div className="p-8 text-center text-sm text-slate-400 italic bg-slate-50 rounded-xl border border-slate-100">No requisitions are currently awaiting your decision.</div>
         )}
         <div className="space-y-3">
-          {edQueue.map((item) => (
+          {edQueueView.map((item) => (
             <div key={item.id} className={cn('rounded-lg border transition-all', expandedApproval === item.id ? 'border-aims-navy shadow-md bg-white' : 'border-slate-200 bg-slate-50')}>
               <div className="flex items-center justify-between p-3 cursor-pointer" onClick={() => setExpandedApproval(expandedApproval === item.id ? null : item.id)}>
                 <div className="flex items-center gap-3"><span className="material-symbols-outlined text-slate-400 text-[18px]">{expandedApproval === item.id ? 'expand_less' : 'expand_more'}</span><div><p className="text-sm font-bold text-slate-900">{item.title}</p><p className="text-xs text-slate-500">Requisition • UGX {item.amount.toLocaleString()} • {item.id} • {item.requester} • {item.dept}</p></div></div>
@@ -590,19 +627,14 @@ function EDDashboard() {
       </Section>
 
       <Section title="Payslip Authorization" subtitle="Generate, review, and authorize payroll batches"><PayslipReviewPanel /></Section>
-      <Section title="Monthly Cash Flow" subtitle="Income vs. expenditure — live from aims_finance (USD), updates as Finance records cash">
-        <div className="space-y-5"><Bar label="Total Income" value={edFinIncome} max={Math.max(edFinIncome, edFinExpense, 1)} display={edFinIncome > 0 ? usd(edFinIncome) : '$0 — none entered yet'} color="green" /><Bar label="Total Expenditure" value={edFinExpense} max={Math.max(edFinIncome, edFinExpense, 1)} display={edFinExpense > 0 ? usd(edFinExpense) : '$0 — none entered yet'} color="orange" /></div>
+      <Section title="Cash flow" subtitle="Income and spending recorded by Finance (USD)">
+        <GreenBars data={[{ label: 'Income', value: edFinIncome, display: usd(edFinIncome) }, { label: 'Expenditure', value: edFinExpense, display: usd(edFinExpense) }]} empty="Cash flow appears once Finance records income and spending." height={140} />
         <div className="mt-5 pt-4 border-t border-slate-100 flex justify-between items-center"><div><span className="text-sm font-semibold text-slate-600">Net Surplus</span><p className="text-[10px] text-slate-400">{edCommitted > 0 ? `Committed requisitions in flight: UGX ${(edCommitted / 1000000).toFixed(0)}M` : 'No requisitions committed yet'}</p></div><span className={cn('text-xl font-extrabold', edFinNet >= 0 ? 'text-aims-green' : 'text-red-500')}>{edFinIncome === 0 && edFinExpense === 0 ? '—' : usd(edFinNet)}</span></div>
       </Section>
 
       <Section title="Attendance Oversight" subtitle="Real-time presence — live from the attendance register">
-        <AdvancedFilterBar dateLabel="Date" statusOptions={['Present', 'Late', 'Absent', 'Leave', 'Remote']} ownerOptions={['Grants', 'Finance', 'HR', 'Innovation', 'Research', 'Procurement']} exportRows={attendanceToday} exportFileName="ed-attendance-oversight" />
-        <div className="flex items-center gap-3 mb-4">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-aims-green/10 rounded-lg border border-aims-green/20"><span className="material-symbols-outlined text-aims-green text-[18px]">check_circle</span><span className="text-sm font-bold text-aims-green">{attPresentCount} Present</span></div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-aims-orange/10 rounded-lg border border-aims-orange/20"><span className="material-symbols-outlined text-aims-orange text-[18px]">schedule</span><span className="text-sm font-bold text-aims-orange">{attLateCount} Late</span></div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-aims-mint/30 rounded-lg border border-aims-mint/60"><span className="material-symbols-outlined text-aims-navy text-[18px]">event_available</span><span className="text-sm font-bold text-aims-navy">{attLeaveCount} On Leave</span></div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-red-50 rounded-lg border border-red-100"><span className="material-symbols-outlined text-red-500 text-[18px]">cancel</span><span className="text-sm font-bold text-red-500">{attAbsentCount} Absent</span></div>
-        </div>
+        <div className="mb-4"><GreenDonut slices={[{ label: 'Present', value: attPresentCount }, { label: 'Late', value: attLateCount }, { label: 'On leave', value: attLeaveCount }, { label: 'Absent', value: attAbsentCount }]} centerLabel="staff today" empty="No attendance recorded today yet." /></div>
+        {attendanceBar}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm"><thead><tr className="border-b border-slate-200"><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Employee</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Department</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Check In</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Check Out</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Status</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Location</th></tr></thead>
             <tbody className="divide-y divide-slate-100">

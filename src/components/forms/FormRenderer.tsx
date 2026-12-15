@@ -131,11 +131,11 @@ export function FormRenderer({ form, onSubmit, onClose }: FormRendererProps) {
     <div className="space-y-5">
       <div className="bg-aims-navy rounded-xl p-5 text-white">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] font-bold text-white/60 uppercase tracking-wider">ARDHI | Form {form.code}</span>
+          <span className="text-[10px] font-bold text-white uppercase tracking-wider">ARDHI | Form {form.code}</span>
           {form.confidentiality && <span className="text-[10px] font-bold text-aims-orange bg-aims-orange/20 px-2 py-0.5 rounded">{form.confidentiality}</span>}
         </div>
         <h2 className="text-xl font-extrabold tracking-tight">{form.title}</h2>
-        {form.instructions && <p className="text-xs text-white/70 mt-1">{form.instructions}</p>}
+        {form.instructions && <p className="text-xs text-white mt-1">{form.instructions}</p>}
       </div>
 
       {form.sections.map((section, idx) => (

@@ -542,27 +542,27 @@ export function EmployeeOnboardingModal() {
         <div className="bg-grad-navy px-6 py-4 text-white shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-aims-mint flex items-center gap-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-white flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[14px]">{mode === 'employee' ? 'outbox' : 'lock'}</span>
                 {mode === 'employee' ? 'Confidential — you complete this, we send it to the Company Admin' : 'Confidential — HR / Company Admin entry'}
               </p>
               <h2 className="text-lg font-extrabold text-white mt-0.5">ARDHI Employee Information Form</h2>
-              <p className="text-xs text-white/85">
+              <p className="text-xs text-white">
                 {mode === 'employee'
                   ? 'Fill in every section accurately, then send it to the Company Admin for review. Write "N/A" where a field does not apply.'
                   : 'Complete every section accurately — the employee enters the onboarding pipeline on save.'}
               </p>
             </div>
-            <button onClick={() => setOpen(false)} className="text-white/80 hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
+            <button onClick={() => setOpen(false)} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
           </div>
 
           {/* Who is filling this in? */}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="flex items-center bg-white/15 rounded-lg p-1">
-              <button onClick={() => setMode('employee')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'employee' ? 'bg-white text-aims-navy' : 'text-white/80 hover:text-white')}>
+              <button onClick={() => setMode('employee')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'employee' ? 'bg-white text-aims-navy' : 'text-white hover:text-white')}>
                 <span className="material-symbols-outlined text-[13px] align-middle mr-1">person</span>Employee fills it in
               </button>
-              <button onClick={() => setMode('admin')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'admin' ? 'bg-white text-aims-navy' : 'text-white/80 hover:text-white')}>
+              <button onClick={() => setMode('admin')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'admin' ? 'bg-white text-aims-navy' : 'text-white hover:text-white')}>
                 <span className="material-symbols-outlined text-[13px] align-middle mr-1">badge</span>HR / Admin entry
               </button>
             </div>

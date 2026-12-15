@@ -412,9 +412,9 @@ export function UserManagement() {
             <div className="px-5 py-4 bg-aims-navy text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold">{selectedUser.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}</div>
-                <div><h3 className="text-sm font-bold">{selectedUser.name}</h3><p className="text-[11px] text-white/70">{selectedUser.userCode} · {selectedUser.position}</p></div>
+                <div><h3 className="text-sm font-bold">{selectedUser.name}</h3><p className="text-[11px] text-white">{selectedUser.userCode} · {selectedUser.position}</p></div>
               </div>
-              <button onClick={() => setSelectedUser(null)} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+              <button onClick={() => setSelectedUser(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
             </div>
             <div className="p-5 space-y-3">
               <div className="grid grid-cols-2 gap-3">
@@ -525,9 +525,9 @@ export function UserManagement() {
               <div className="px-5 py-4 bg-aims-navy text-white flex items-start justify-between gap-3 shrink-0">
                 <div>
                   <h3 className="text-sm font-bold">{name || 'Employee submission'}</h3>
-                  <p className="text-[11px] text-white/70">FORM-HR-02 · Employee Information Form · submitted by the employee</p>
+                  <p className="text-[11px] text-white">FORM-HR-02 · Employee Information Form · submitted by the employee</p>
                 </div>
-                <button onClick={() => setSubmittedById(null)} className="text-white/80 hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+                <button onClick={() => setSubmittedById(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
               </div>
               <div className="p-5 overflow-y-auto">
                 <table className="w-full text-xs">
