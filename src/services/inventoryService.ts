@@ -7,7 +7,7 @@
 // UI auto-updates via useLiveData and data survives page reloads.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
 export type AssetCondition = 'Excellent' | 'Good' | 'Fair' | 'Needs Repair';
 
@@ -103,6 +103,8 @@ let state: InventoryState = persisted && persisted.assets
   : demoMode()
     ? seedState()
     : { assets: [], stock: [], reorders: [], assignments: [], maintenance: [], stockTakes: [] };
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.inventory, () => { const fresh = loadJSON<InventoryState | null>(STORAGE_KEYS.inventory, null); if (fresh && typeof fresh === 'object') state = fresh; });
 
 /** Reload the demo inventory (Settings → Load demo dataset) */
 export function loadDemoInventory(): void {

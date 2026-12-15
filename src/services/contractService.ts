@@ -8,7 +8,7 @@
 // the store starts clean.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 import { STAFF_ROSTER } from '@/data/roster';
 
 export type ContractKind = 'permanent' | 'contract' | 'intern' | 'consultant';
@@ -73,6 +73,8 @@ const persisted = loadJSON<ContractState | null>(STORAGE_KEYS.contracts, null);
 let state: ContractState = persisted && persisted.contracts
   ? persisted
   : { contracts: demoMode() ? demoSeed() : [] };
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.contracts, () => { const fresh = loadJSON<ContractState | null>(STORAGE_KEYS.contracts, null); if (fresh && typeof fresh === 'object') state = fresh; });
 
 function persist(): void { saveJSON(STORAGE_KEYS.contracts, state); }
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;

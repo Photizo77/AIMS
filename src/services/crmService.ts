@@ -7,7 +7,7 @@
 // screen auto-updates and data survives reloads.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 import type { CRMContact } from '@/types';
 
 const SEED: CRMContact[] = [
@@ -20,6 +20,8 @@ const SEED: CRMContact[] = [
 
 const persisted = loadJSON<CRMContact[] | null>(STORAGE_KEYS.crm, null);
 let contacts: CRMContact[] = (persisted && persisted.length > 0 ? persisted : demoMode() ? SEED : []).map((c) => ({ ...c }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.crm, () => { const fresh = loadJSON<CRMContact[] | null>(STORAGE_KEYS.crm, null); if (Array.isArray(fresh)) contacts = fresh; });
 
 /** Reload demo contacts (Settings → Load demo dataset) */
 export function loadDemoCrm(): void {

@@ -16,10 +16,12 @@
 import {
   STORAGE_KEYS,
   DATA_CHANGED_EVENT,
+  reloadStore,
   loadJSON,
   demoMode,
   setDemoMode,
 } from '@/lib/storage';
+import { merge3 } from '@/lib/merge3';
 import { apiEnabled, apiRequest, getToken } from '@/lib/api';
 
 // ── Events ──
@@ -140,10 +142,18 @@ export function localRecords(name: string): CollectionData | null {
 
 function writeLocal(name: string, records: CollectionData): void {
   try { localStorage.setItem(storageKeyFor(name), JSON.stringify(records)); } catch { /* ignore */ }
+  reloadStore(storageKeyFor(name));
   try { window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: { key: storageKeyFor(name) } })); } catch { /* ignore */ }
 }
 
 const inFlight = new Set<string>();
+
+// The server copy each collection was last in sync with (pull or push) — the
+// common ancestor for automatic merges when two saves collide.
+const baseCopies: Record<string, CollectionData> = {};
+function rememberBase(name: string, records: CollectionData): void {
+  try { baseCopies[name] = JSON.parse(JSON.stringify(records)) as CollectionData; } catch { /* ignore */ }
+}
 const debounce: Record<string, ReturnType<typeof setTimeout>> = {};
 const pending: Record<string, CollectionData> = {};
 
@@ -168,7 +178,16 @@ export interface PushOutcome {
   serverUpdatedAt?: string | null;
 }
 
-/** PUT the whole collection (atomic replace) with optimistic concurrency. */
+function conflictOutcome(base: PushOutcome, name: string, res: { error?: string; detail?: unknown }): PushOutcome {
+  const detail = res.detail as { serverUpdatedAt?: string } | null | undefined;
+  const serverUpdatedAt = detail?.serverUpdatedAt ?? null;
+  try {
+    window.dispatchEvent(new CustomEvent<SyncConflictDetail>(SYNC_CONFLICT_EVENT, { detail: { key: name, serverUpdatedAt } }));
+  } catch { /* ignore */ }
+  return { ...base, conflict: true, error: res.error, serverUpdatedAt };
+}
+
+/** PUT the whole collection (atomic replace) with optimistic concurrency; merges and retries on a clash. */
 export async function pushRecords(
   name: string,
   records: CollectionData,
@@ -180,41 +199,48 @@ export async function pushRecords(
 
   inFlight.add(name);
   try {
-    const entry = metaFor(name);
-    const res = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(
-      `/collections/${encodeURIComponent(storageKeyFor(name))}`,
-      {
-        method: 'PUT',
-        auth: true,
-        body: {
-          records,
-          baseUpdatedAt: entry.serverUpdatedAt ?? undefined,
-          force: opts.force === true ? true : undefined,
-        },
+    let toSend = records;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const entry = metaFor(name);
+      const res = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(
+        `/collections/${encodeURIComponent(storageKeyFor(name))}`,
+        {
+          method: 'PUT',
+          auth: true,
+          body: {
+            records: toSend,
+            baseUpdatedAt: entry.serverUpdatedAt ?? undefined,
+            force: opts.force === true ? true : undefined,
+          },
+        }
+      );
+
+      if (res.ok) {
+        const now = new Date().toISOString();
+        setMeta(name, { serverUpdatedAt: res.data.updatedAt, lastPushedAt: now });
+        rememberBase(name, toSend);
+        return { ...base, ok: true, serverUpdatedAt: res.data.updatedAt };
       }
-    );
 
-    if (res.ok) {
-      const now = new Date().toISOString();
-      setMeta(name, { serverUpdatedAt: res.data.updatedAt, lastPushedAt: now });
-      return { ...base, ok: true, serverUpdatedAt: res.data.updatedAt };
+      if (res.status !== 409 || opts.force) {
+        if (res.status === 409) return conflictOutcome(base, name, res);
+        return { ...base, error: res.error };
+      }
+
+      // Someone else saved first: merge their copy with ours and try again.
+      const server = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(
+        `/collections/${encodeURIComponent(storageKeyFor(name))}`,
+        { auth: true }
+      );
+      if (!server.ok || !isCollectionData(server.data.records)) return conflictOutcome(base, name, res);
+      const merged = merge3(baseCopies[name], toSend, server.data.records);
+      if (!isCollectionData(merged)) return conflictOutcome(base, name, res);
+      rememberBase(name, server.data.records);
+      setMeta(name, { serverUpdatedAt: server.data.updatedAt, lastPulledAt: new Date().toISOString() });
+      writeLocal(name, merged); // the service reloads, so the next save builds on the merge
+      toSend = merged;
     }
-
-    if (res.status === 409) {
-      const detail = res.detail as { serverUpdatedAt?: string } | null | undefined;
-      const serverUpdatedAt = detail?.serverUpdatedAt ?? null;
-      // Surface the conflict to the UI (banner) but don't clear the guard.
-      try {
-        window.dispatchEvent(
-          new CustomEvent<SyncConflictDetail>(SYNC_CONFLICT_EVENT, {
-            detail: { key: name, serverUpdatedAt },
-          })
-        );
-      } catch { /* ignore */ }
-      return { ...base, conflict: true, error: res.error, serverUpdatedAt };
-    }
-
-    return { ...base, error: res.error };
+    return { ...base, conflict: true, error: 'Too many people saving at once — try again in a moment.' };
   } finally {
     inFlight.delete(name);
   }
@@ -259,6 +285,7 @@ export async function pullDomain(name: string): Promise<PullOutcome> {
   );
   if (res.ok) {
     writeLocal(name, res.data.records);
+    rememberBase(name, res.data.records);
     setMeta(name, { serverUpdatedAt: res.data.updatedAt, lastPulledAt: new Date().toISOString() });
     verified.add(name);
     return { name, pulled: true };
@@ -309,6 +336,7 @@ export async function initialSync(extraNames: string[] = []): Promise<InitialSyn
         writeLocal(name, server);
         out.changed.push(name);
       }
+      rememberBase(name, server);
       setMeta(name, { serverUpdatedAt: res.data.updatedAt, lastPulledAt: new Date().toISOString() });
       verified.add(name);
       return;

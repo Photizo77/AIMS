@@ -8,7 +8,7 @@
 // Components re-render automatically via the live data bus.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
 export type DocCategory =
   | 'governance' | 'hr_contracts' | 'hr_confidential' | 'finance_procurement'
@@ -60,6 +60,8 @@ let docs: DocRecord[] = (persisted && persisted.length > 0
     ? SEED_DOCUMENTS
     : []
 ).map((d) => ({ ...d, versions: d.versions.map((v) => ({ ...v })) }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.docsLibrary, () => { const fresh = loadJSON<DocRecord[] | null>(STORAGE_KEYS.docsLibrary, null); if (Array.isArray(fresh)) docs = fresh; });
 
 /** Reload the demo document library (Settings → Load demo dataset) */
 export function loadDemoDocs(): void {

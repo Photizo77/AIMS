@@ -1,6 +1,6 @@
 // src/services/innovationService.ts
 import type { InnovationProject, InnovationStage, InnovationMilestone, InnovationComment, InnovationDocument, InnovationCategory, InnovationLifecycleStatus, ProjectBudgetLine } from '@/types';
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
 // ═══════════════════════════════════════════
 // ORGANIZATION INNOVATION PIPELINE
@@ -183,6 +183,8 @@ let projects: InnovationProject[] = (persistedProjects && persistedProjects.leng
   comments: p.comments.map((c) => ({ ...c })),
   documents: p.documents.map((d) => ({ ...d })),
 }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.projects, () => { const fresh = loadJSON<InnovationProject[] | null>(STORAGE_KEYS.projects, null); if (Array.isArray(fresh)) projects = fresh; });
 
 /** Reseed the projects store with the demo catalogue (Settings → Load demo dataset) */
 export function loadDemoProjects(): void {

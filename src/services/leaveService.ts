@@ -6,7 +6,7 @@
 // balances update after approvals, and data survives reloads.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 import { ACTIVE_STAFF } from '@/data/roster';
 
 export interface LeaveRequest {
@@ -57,6 +57,8 @@ let state: LeaveState = persisted && persisted.requests
     ? seedState()
     : { requests: [], balances: ACTIVE_STAFF.map((s, i) => {
         const pick = i % 3;
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.leave, () => { const fresh = loadJSON<LeaveState | null>(STORAGE_KEYS.leave, null); if (fresh && typeof fresh === 'object') state = fresh; });
         return { name: s.name, annual: pick === 0 ? 12 : pick === 1 ? 8 : 6, sick: pick === 0 ? 7 : pick === 1 ? 5 : 4, study: pick === 0 ? 3 : pick === 1 ? 2 : 1 };
       }) };
 

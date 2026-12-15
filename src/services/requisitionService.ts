@@ -6,7 +6,7 @@
 // ============================================================
 
 import { useEffect, useState } from 'react';
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
 export type RequisitionStatus = 'draft' | 'pushed' | 'returned' | 'approved' | 'disbursed' | 'rejected';
 
@@ -58,6 +58,8 @@ export let requisitions: Requisition[] = (persisted && persisted.length > 0 ? pe
   lineItems: r.lineItems.map((l) => ({ ...l })),
   attachments: r.attachments.map((a) => ({ ...a })),
 }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.requisitions, () => { const fresh = loadJSON<Requisition[] | null>(STORAGE_KEYS.requisitions, null); if (Array.isArray(fresh)) requisitions = fresh; });
 
 /** Reseed the requisition store with the demo catalogue (Settings → Load demo dataset) */
 export function loadDemoRequisitions(): void {

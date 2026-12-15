@@ -8,7 +8,7 @@
 // screens auto-update via useLiveData and data survives reloads.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 import { ACTIVE_STAFF } from '@/data/roster';
 
 export type PresenceMode = 'physical' | 'remote' | 'absent' | 'leave';
@@ -96,6 +96,8 @@ let state: AttState = persisted && persisted.presence
         // and actually check in (roster-based "absent" rows are not seeded).
         presence: [], history: [], violations: [], anomalies: [], reminders: [],
       };
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.attendanceRegister, () => { const fresh = loadJSON<AttState | null>(STORAGE_KEYS.attendanceRegister, null); if (fresh && typeof fresh === 'object') state = fresh; });
 
 /** Reload the demo attendance register (Settings → Load demo dataset) */
 export function loadDemoAttendance(): void {

@@ -16,7 +16,7 @@
 // Completing all four activates the employee record & closes the hire.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 import { STAFF_ROSTER } from '@/data/roster';
 import type { Role } from '@/types';
 import { ROLE_LABELS } from '@/config/roles';
@@ -104,6 +104,8 @@ const persisted = loadJSON<UserOpsState | null>(STORAGE_KEYS.userOps, null);
 let state: UserOpsState = persisted && persisted.users
   ? persisted
   : { users: seedUsers(), audit: demoMode() ? seedAudit() : [], onboardees: demoMode() ? seedOnboardees() : [] };
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.userOps, () => { const fresh = loadJSON<UserOpsState | null>(STORAGE_KEYS.userOps, null); if (fresh && typeof fresh === 'object') state = fresh; });
 
 // Backfill unique user codes for records created before codes existed.
 (function ensureUserCodes(): void {

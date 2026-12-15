@@ -33,6 +33,20 @@ export const STORAGE_KEYS = {
   teamTasks: 'aims_team_tasks',
 } as const;
 
+// ── Store reload hooks ──
+// Services keep their data in memory. When sync replaces a saved collection
+// (a pull, or an automatic merge after a conflict) the matching service
+// re-reads it here, so its next save builds on the new data, not a stale copy.
+const storeReloaders = new Map<string, Set<() => void>>();
+export function onStoreReplaced(key: string, reload: () => void): void {
+  const set = storeReloaders.get(key) ?? new Set();
+  set.add(reload);
+  storeReloaders.set(key, set);
+}
+export function reloadStore(key: string): void {
+  storeReloaders.get(key)?.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+}
+
 export function loadJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);

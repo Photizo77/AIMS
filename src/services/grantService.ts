@@ -8,7 +8,7 @@
 
 import { MOCK_GRANTS, type GrantRecord } from '@/data/grants';
 import { GRANT_OPPORTUNITIES, toIsoDate, titleFromLink } from '@/data/grantOpportunities';
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
 const persistedGrants = loadJSON<GrantRecord[] | null>(STORAGE_KEYS.grants, null);
 let grants: GrantRecord[] = (persistedGrants && persistedGrants.length > 0 ? persistedGrants : demoMode() ? MOCK_GRANTS : []).map((g) => ({
@@ -18,6 +18,8 @@ let grants: GrantRecord[] = (persistedGrants && persistedGrants.length > 0 ? per
   documents: g.documents?.map((d) => ({ ...d })),
   comments: g.comments?.map((c) => ({ ...c })),
 }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.grants, () => { const fresh = loadJSON<GrantRecord[] | null>(STORAGE_KEYS.grants, null); if (Array.isArray(fresh)) grants = fresh; });
 
 /** Reseed the grants store with the demo catalogue (Settings → Load demo dataset) */
 export function loadDemoGrants(): void {

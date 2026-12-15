@@ -6,7 +6,7 @@
 // archiving and reminder comms — all real, persisted mutations.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 import { STAFF_ROSTER } from '@/data/roster';
 
 export interface OffboardStep { id: string; label: string; done: boolean; detail?: string; blockedBy?: string; completedAt?: string; completedBy?: string; }
@@ -47,6 +47,8 @@ function seedState(): OffboardState {
 
 const persisted = loadJSON<OffboardState | null>(STORAGE_KEYS.offboarding, null);
 let state: OffboardState = persisted && persisted.cases ? persisted : demoMode() ? seedState() : { cases: [], reminders: [] };
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.offboarding, () => { const fresh = loadJSON<OffboardState | null>(STORAGE_KEYS.offboarding, null); if (fresh && typeof fresh === 'object') state = fresh; });
 
 /** Reload the demo offboarding cases (Settings → Load demo dataset) */
 export function loadDemoOffboarding(): void {

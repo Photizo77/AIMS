@@ -9,7 +9,7 @@
 // the flag audit trail.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS, notifyDataChanged } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, notifyDataChanged, onStoreReplaced } from '@/lib/storage';
 
 export type FlagPriority = 'critical' | 'high' | 'medium';
 export type FlagStatus = 'open' | 'resolved';
@@ -39,6 +39,8 @@ export interface CdFlag {
 const persisted = loadJSON<CdFlag[] | null>(STORAGE_KEYS.flags, null);
 // No seeded flags — the old 'Northern Zone' sample (id flag-1) is dropped if a browser still holds it.
 let flags: CdFlag[] = (persisted ?? []).filter((f) => f.id !== 'flag-1').map((f) => ({ ...f }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.flags, () => { const fresh = loadJSON<CdFlag[] | null>(STORAGE_KEYS.flags, null); if (Array.isArray(fresh)) flags = fresh; });
 
 function persist(): void {
   saveJSON(STORAGE_KEYS.flags, flags);

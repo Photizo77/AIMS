@@ -7,7 +7,7 @@
 // HR-confidential Documents section (see employeeDocsService).
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, onStoreReplaced } from '@/lib/storage';
 import type { Role } from '@/types';
 
 // ── Form record types (mirror the ARDHI Employee Information Form) ──
@@ -127,6 +127,8 @@ export function emptyOnboarding(): EmployeeOnboarding {
 
 const persisted = loadJSON<EmployeeOnboarding[] | null>(STORAGE_KEYS.employees, null);
 let records: EmployeeOnboarding[] = persisted && Array.isArray(persisted) ? persisted : [];
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.employees, () => { const fresh = loadJSON<EmployeeOnboarding[] | null>(STORAGE_KEYS.employees, null); if (Array.isArray(fresh)) records = fresh; });
 
 export function listOnboarding(): EmployeeOnboarding[] {
   return records;

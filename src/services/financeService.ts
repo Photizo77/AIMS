@@ -8,7 +8,7 @@
 
 export type FinanceRecordType = 'income' | 'expense' | 'budget';
 
-import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
 export interface FinanceRecord {
   id: string;
@@ -77,6 +77,13 @@ let expenses: FinanceRecord[] = (persistedFinance?.expenses ?? (demoMode() ? SEE
 let budgets: BudgetRecord[] = (persistedFinance?.budgets ?? (demoMode() ? SEED_BUDGETS : [])).map((r) => ({ ...r }));
 let pendingEdits: PendingFinanceEdit[] = persistedFinance?.pendingEdits ?? [];
 let exportLogs: FinanceExportLog[] = persistedFinance?.exports ?? [];
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.finance, () => {
+  const fresh = loadJSON<PersistedFinance | null>(STORAGE_KEYS.finance, null);
+  if (!fresh || typeof fresh !== 'object') return;
+  income = fresh.income ?? income; expenses = fresh.expenses ?? expenses; budgets = fresh.budgets ?? budgets;
+  pendingEdits = fresh.pendingEdits ?? pendingEdits; exportLogs = fresh.exports ?? exportLogs;
+});
 
 /** Reseed the finance store with the demo ledger (Settings → Load demo dataset) */
 export function loadDemoFinance(): void {

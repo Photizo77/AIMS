@@ -5,7 +5,7 @@
 // auto-checks against this vault (no re-uploading per funder).
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, onStoreReplaced } from '@/lib/storage';
 
 export interface ComplianceDoc {
   category: string;
@@ -31,6 +31,8 @@ const DEFAULT_DOCS: ComplianceDoc[] = [
 
 const persisted = loadJSON<ComplianceDoc[] | null>(STORAGE_KEYS.compliance, null);
 let vault: ComplianceDoc[] = (persisted && persisted.length > 0 ? persisted : DEFAULT_DOCS).map((d) => ({ ...d }));
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.compliance, () => { const fresh = loadJSON<ComplianceDoc[] | null>(STORAGE_KEYS.compliance, null); if (Array.isArray(fresh)) vault = fresh; });
 
 function persist(): void {
   saveJSON(STORAGE_KEYS.compliance, vault);

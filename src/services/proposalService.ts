@@ -4,7 +4,7 @@
 // Sectioned proposal editor with autosave and versioning, one per grant.
 // ============================================================
 
-import { loadJSON, saveJSON, STORAGE_KEYS } from '@/lib/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS, onStoreReplaced } from '@/lib/storage';
 import { grantService } from './grantService';
 
 export interface ProposalSection { key: string; title: string; content: string; }
@@ -22,6 +22,8 @@ export const PROPOSAL_SECTION_DEFS: { key: string; title: string; hint: string }
 
 const persisted = loadJSON<Record<string, GrantProposal> | null>(STORAGE_KEYS.proposals, null);
 let proposals: Record<string, GrantProposal> = persisted ?? {};
+// Sync replaced the saved copy (a pull or an automatic merge): reload it.
+onStoreReplaced(STORAGE_KEYS.proposals, () => { const fresh = loadJSON<Record<string, GrantProposal> | null>(STORAGE_KEYS.proposals, null); if (fresh && typeof fresh === 'object') proposals = fresh; });
 
 function persist(): void {
   saveJSON(STORAGE_KEYS.proposals, proposals);
