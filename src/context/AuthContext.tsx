@@ -13,6 +13,7 @@ import { userOpsGet } from '@/services/userOpsService';
 import {
   apiEnabled,
   apiLogin,
+  apiGoogleLogin,
   apiLogout,
   apiMe,
   apiUpdateProfile,
@@ -54,6 +55,7 @@ interface AuthContextType {
   /** Whether the current session (if any) came from the backend API */
   authMode: 'api' | 'local';
   login: (email: string, password: string) => Promise<LoginOutcome>;
+  loginWithGoogle: (credential: string) => Promise<LoginOutcome>;
   logout: () => void;
   getRoleLabel: (role: Role) => string;
   updateAvatar: (url: string) => void;
@@ -204,41 +206,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
+  // Shared by password and Google sign-in: turn the server's answer into a session
+  const finishApiLogin = (res: Awaited<ReturnType<typeof apiLogin>>): LoginOutcome => {
+    if (res.ok) {
+      const apiUser = res.data.user;
+      const u = resolveIdentity(apiUser);
+      if (!u) {
+        // Credentials are valid server-side, but this account is not part of
+        // the AIMS roster (or an onboarded hire) — refuse entry.
+        setToken(null);
+        setCachedUser(null);
+        return { user: null, error: NOT_PROVISIONED, mode: 'api' };
+      }
+      setToken(res.data.token);
+      setCachedUser(apiUser);
+      setUser(u);
+      setAuthMode('api');
+      return { user: u, error: null, mode: 'api' };
+    }
+    if (res.status !== 0) {
+      // Server responded: invalid credentials or server error — no fallback.
+      return { user: null, error: res.error || 'Invalid email or password', mode: 'api' };
+    }
+    // Server unreachable. With a live backend configured we NEVER fall back
+    // to the persona/onboarding logins — those accept any password.
+    return { user: null, error: 'Cannot reach the AIMS server. Check your connection and try again.', mode: 'api' };
+  };
+
+  /** "Continue with Google": the server checks the Google ID token and signs in an existing account */
+  const loginWithGoogle = async (credential: string): Promise<LoginOutcome> => {
+    if (!apiEnabled) return { user: null, error: 'Google sign-in needs the AIMS server.', mode: 'local' };
+    return finishApiLogin(await apiGoogleLogin(credential));
+  };
+
   const login = async (emailRaw: string, passwordRaw: string): Promise<LoginOutcome> => {
     const email = emailRaw.trim().toLowerCase();
 
     // 1) Real backend (when configured and reachable)
-    if (apiEnabled) {
-      const res = await apiLogin(email, passwordRaw);
-      if (res.ok) {
-        const apiUser = res.data.user;
-        const u = resolveIdentity(apiUser);
-        if (!u) {
-          // Credentials are valid server-side, but this account is not part of
-          // the AIMS roster (or an onboarded hire) — refuse entry.
-          setToken(null);
-          setCachedUser(null);
-          return { user: null, error: NOT_PROVISIONED, mode: 'api' };
-        }
-        setToken(res.data.token);
-        setCachedUser(apiUser);
-        setUser(u);
-        setAuthMode('api');
-        return { user: u, error: null, mode: 'api' };
-      }
-      if (res.status !== 0) {
-        // Server responded: invalid credentials or server error — no fallback.
-        return { user: null, error: res.error || 'Invalid email or password', mode: 'api' };
-      }
-      // Server unreachable. With a live backend configured we NEVER fall back
-      // to the persona/onboarding logins below — those accept any password, so
-      // an outage (or a blocked request) would otherwise let anyone in.
-      return {
-        user: null,
-        error: 'Cannot reach the AIMS server. Check your connection and try again.',
-        mode: 'api',
-      };
-    }
+    if (apiEnabled) return finishApiLogin(await apiLogin(email, passwordRaw));
 
     // ── Demo mode only (no VITE_API_URL configured) ──
     // 2) Persona fallback: roster email, any password
@@ -301,6 +306,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: user !== null,
         authMode,
         login,
+        loginWithGoogle,
         logout,
         getRoleLabel,
         updateAvatar,

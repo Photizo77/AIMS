@@ -131,6 +131,16 @@ export function apiLogin(email: string, password: string): Promise<ApiResult<Log
   });
 }
 
+/** Whether "Continue with Google" is switched on, and the Google client ID to use */
+export function apiGoogleConfig(): Promise<ApiResult<{ enabled: boolean; clientId: string | null }>> {
+  return apiRequest('/auth/google/config', { method: 'GET' });
+}
+
+/** Exchange a Google ID token for an AIMS session (existing accounts only) */
+export function apiGoogleLogin(credential: string): Promise<ApiResult<LoginResponse>> {
+  return apiRequest<LoginResponse>('/auth/google', { method: 'POST', body: { credential } });
+}
+
 export function apiLogout(): Promise<ApiResult<unknown>> {
   return apiRequest('/auth/logout', { method: 'POST', auth: true });
 }

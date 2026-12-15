@@ -7,6 +7,7 @@
 // ============================================================
 
 import { useEffect, useRef, useState } from 'react';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -29,7 +30,7 @@ export function LoginMFA() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const passwordSet = searchParams.get('passwordSet') === '1';
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const { showToast } = useNotifications();
 
   const rememberedEmail = (() => {
@@ -75,6 +76,27 @@ export function LoginMFA() {
     } catch {
       setPhase('idle');
       setError('Sign-in failed unexpectedly. Please try again.');
+    }
+  };
+
+  // "Continue with Google" — existing AIMS accounts only (checked by the server)
+  const handleGoogle = async (credential: string) => {
+    if (busy) return;
+    setError('');
+    setPhase('authenticating');
+    try {
+      const outcome = await loginWithGoogle(credential);
+      if (outcome.user) {
+        setPhase('granted');
+        const target = roleLanding(outcome.user.role);
+        window.setTimeout(() => navigate(target, { replace: true }), 420);
+      } else {
+        setPhase('idle');
+        setError(outcome.error || 'Google sign-in failed. Try again.');
+      }
+    } catch {
+      setPhase('idle');
+      setError('Google sign-in failed. Try again.');
     }
   };
 
@@ -285,6 +307,8 @@ export function LoginMFA() {
                     </span>
                   </button>
                 </form>
+
+                <GoogleSignInButton onCredential={handleGoogle} disabled={busy} />
 
                 {apiEnabled && (
                   <p className="mt-5 text-center text-[13px] leading-5 text-login-secondary">
