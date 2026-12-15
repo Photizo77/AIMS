@@ -12,6 +12,7 @@ import { leaveGet } from '@/services/leaveService';
 import { contractGet } from '@/services/contractService';
 import { getDirectoryEntries, listPendingSubmissions } from '@/services/employeeService';
 import { CHIP, ACCENT, type ColorKey } from '@/lib/uiTheme';
+import { displayTitle } from '@/config/roles';
 import { ExecutiveBrief } from '@/components/ai/ExecutiveBrief';
 import { useNotifications } from '@/context/NotificationContext';
 import { PayslipReviewPanel } from '@/components/admin/PayslipReviewPanel';
@@ -1279,8 +1280,8 @@ function SysAdminDashboard() {
   return (
     <div className="space-y-6">
       <PageHero
-        title={view === 'innovation' ? 'Innovation Team' : 'System Telemetry'}
-        subtitle={view === 'innovation' ? `${user?.name ?? 'You'} — allocate work, review proposals and keep projects moving` : 'Platform stability, security and configuration'}
+        title={user ? (displayTitle(user) === 'System Administrator' ? (view === 'innovation' ? 'Innovation Team' : 'System Telemetry') : displayTitle(user)) : 'System Telemetry'}
+        subtitle={view === 'innovation' ? 'Innovation team — allocate work, review proposals and keep projects moving' : 'System — platform stability, security, users and configuration'}
         icon={view === 'innovation' ? 'lightbulb' : 'monitoring'}
         actions={
           <div className="flex bg-white/15 rounded-full p-1" role="tablist" aria-label="Dashboard view">

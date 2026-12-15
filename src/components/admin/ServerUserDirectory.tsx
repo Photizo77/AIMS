@@ -16,6 +16,7 @@ import {
   apiListUsers, apiProvisionUser, apiResendActivation, apiSetUserRole, apiSetUserStatus, type ApiUser,
 } from '@/lib/api';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
+import { displayTitle } from '@/config/roles';
 
 /** Roles the signed-in user may grant: System and Company Administrators any role; others up to their own rank. */
 function grantableRoles(actorRole: Role | undefined): Role[] {
@@ -186,7 +187,7 @@ export function ServerUserDirectory() {
                         </div>
                       </td>
                       <td className="py-2.5 text-slate-600 text-xs">{u.email}</td>
-                      <td className="py-2.5"><span className="text-[10px] font-bold px-2 py-0.5 rounded bg-aims-navy/10 text-aims-navy uppercase">{ROLE_LABELS[u.role] ?? u.role}</span></td>
+                      <td className="py-2.5"><span className="text-[10px] font-bold px-2 py-0.5 rounded bg-aims-navy/10 text-aims-navy ">{displayTitle({ role: u.role, department: u.department })}</span></td>
                       <td className="py-2.5 text-slate-600 text-xs">{u.department || '—'}</td>
                       <td className="py-2.5">
                         {u.status !== 'active' ? (

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
-import { ROLE_LABELS, hasModuleAccess } from '@/config/roles';
+import { ROLE_LABELS, hasModuleAccess, displayTitle } from '@/config/roles';
 import { getVisibleNavItems } from '@/config/navigation';
 import { grantService } from '@/services/grantService';
 import { innovationService } from '@/services/innovationService';
@@ -155,11 +155,11 @@ export function GlobalSearch() {
     if (role && role !== 'CD' && hasModuleAccess(role, 'hr_admin')) {
       STAFF_ROSTER.forEach((s) => {
         const hay = `${s.name} ${s.position} ${s.department} ${ROLE_LABELS[s.role]} ${s.email}`.toLowerCase();
-        if (hay.includes(q)) people.push({ key: `s-${s.id}`, kind: 'person', title: s.name, subtitle: `${ROLE_LABELS[s.role]} · ${s.department} · ${s.position}`, href: `/hr/${encodeURIComponent(s.id)}` });
+        if (hay.includes(q)) people.push({ key: `s-${s.id}`, kind: 'person', title: s.name, subtitle: `${displayTitle({ role: s.role, department: s.department })} · ${s.department} · ${s.position}`, href: `/hr/${encodeURIComponent(s.id)}` });
       });
       getDirectoryEntries().forEach((e) => {
         const hay = `${e.name} ${e.position} ${e.department} ${ROLE_LABELS[e.role]} ${e.email}`.toLowerCase();
-        if (hay.includes(q)) people.push({ key: `e-${e.id}`, kind: 'person', title: e.name, subtitle: `${ROLE_LABELS[e.role]} · ${e.department} · ${e.position}`, href: `/hr/${encodeURIComponent(e.id)}` });
+        if (hay.includes(q)) people.push({ key: `e-${e.id}`, kind: 'person', title: e.name, subtitle: `${displayTitle({ role: e.role, department: e.department })} · ${e.department} · ${e.position}`, href: `/hr/${encodeURIComponent(e.id)}` });
       });
     }
     if (people.length) out.push({ kind: 'person', items: people });

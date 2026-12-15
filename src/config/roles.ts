@@ -75,3 +75,14 @@ export function hasModuleAccess(role: Role, module: string): boolean {
 export function isInnovationLead(role: Role): boolean {
   return role === 'HEAD_OF_INNOVATIONS' || role === 'SYS_ADMIN';
 }
+
+/**
+ * The title to show for a person. Gloria Atare holds two roles on one
+ * account: System Administrator (her access) and Head of Innovations (she
+ * leads the innovation team). A System Administrator in the Innovations
+ * department is shown with both.
+ */
+export function displayTitle(p: { role: Role; department?: string | null }): string {
+  if (p.role === 'SYS_ADMIN' && /innovation/i.test(p.department ?? '')) return 'Head of Innovations & System Administrator';
+  return ROLE_LABELS[p.role] ?? p.role;
+}

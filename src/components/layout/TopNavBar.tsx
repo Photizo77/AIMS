@@ -7,6 +7,7 @@ import { EmailBell } from './EmailBell';
 import { CheckInButton } from './CheckInButton';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
+import { displayTitle } from '@/config/roles';
 
 interface TopNavBarProps {
   /** Left offset on desktop so the bar starts beside the sidebar */
@@ -75,7 +76,7 @@ export function TopNavBar({ sidebarCollapsed, onMenu }: TopNavBarProps) {
               )}
               <div className="hidden lg:block text-left">
                 <p className="text-sm font-semibold text-slate-900 leading-tight">{user.name}</p>
-                <p className="text-[10px] font-medium text-slate-500 leading-tight">{user.role.replace('_', ' ')}</p>
+                <p className="text-[10px] font-medium text-slate-500 leading-tight">{displayTitle(user)}</p>
               </div>
               <span className="hidden lg:block material-symbols-outlined text-[18px] text-slate-500">expand_more</span>
             </button>
