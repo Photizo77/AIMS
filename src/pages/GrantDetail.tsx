@@ -18,8 +18,9 @@ import { ACTIVE_STAFF } from '@/data/roster';
 import { openFlagForED } from '@/components/grants/FlagForEDModal';
 import { grantRiskScore, draftProblemStatement } from '@/lib/aiEngine';
 import { ProposalWorkspace } from '@/components/grants/ProposalWorkspace';
+import { ProposalDocument } from '@/components/grants/ProposalDocument';
 
-type TabKey = 'overview' | 'proposal' | 'checklist' | 'documents' | 'comments' | 'activity';
+type TabKey = 'overview' | 'document' | 'proposal' | 'checklist' | 'documents' | 'comments' | 'activity';
 
 const STAGE_LABELS = GRANT_STAGES.reduce((acc, s) => ({ ...acc, [s.key]: s.label }), {} as Record<string, string>);
 
@@ -103,7 +104,8 @@ export function GrantDetail() {
 
   const TABS: { key: TabKey; label: string; icon: string }[] = [
     { key: 'overview', label: 'Overview', icon: 'info' },
-    { key: 'proposal', label: 'Proposal', icon: 'edit_document' },
+    { key: 'document', label: 'Word document', icon: 'description' },
+    { key: 'proposal', label: 'Proposal sections', icon: 'edit_document' },
     { key: 'checklist', label: 'Checklist', icon: 'checklist' },
     { key: 'documents', label: 'Documents', icon: 'folder' },
     { key: 'comments', label: 'Comments', icon: 'chat_bubble' },
@@ -433,6 +435,7 @@ export function GrantDetail() {
           )}
 
           {/* Proposal — sectioned workspace with AI + compliance pack */}
+          {activeTab === 'document' && <ProposalDocument grantId={grant.id} />}
           {activeTab === 'proposal' && <ProposalWorkspace grantId={grant.id} />}
 
           {/* Checklist */}

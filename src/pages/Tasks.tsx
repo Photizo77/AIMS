@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { CHIP, ACCENT, type ColorKey } from '@/lib/uiTheme';
 import { INNOVATION_STAGES, INNOVATION_STAGE_LABELS, type InnovationProject } from '@/types';
 import { isInnovationLead } from '@/config/roles';
+import { MyTeamTasks } from '@/components/innovations/MyTeamTasks';
 import { innovationService, isExecutingProject, LIFECYCLE_LABELS } from '@/services/innovationService';
 import { getAllRequisitions } from '@/services/requisitionService';
 import { stageTransitionConfidence, type AiInsight } from '@/lib/aiEngine';
@@ -181,6 +182,8 @@ export function Tasks() {
           </button>
         }
       />
+
+      {user.role === 'INNOVATOR' && <MyTeamTasks />}
 
       {/* Stat tiles follow the hero card */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

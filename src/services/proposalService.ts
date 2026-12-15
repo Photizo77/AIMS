@@ -9,7 +9,12 @@ import { grantService } from './grantService';
 
 export interface ProposalSection { key: string; title: string; content: string; }
 export interface ProposalVersion { v: number; savedAt: string; sections: ProposalSection[]; }
-export interface GrantProposal { grantId: string; sections: ProposalSection[]; versions: ProposalVersion[]; updatedAt: string; }
+export interface ProposalDocVersion { v: number; savedAt: string; savedBy: string; html: string; }
+export interface GrantProposal {
+  grantId: string; sections: ProposalSection[]; versions: ProposalVersion[]; updatedAt: string;
+  /** The Word-style proposal document (sanitised HTML), drafted in AIMS */
+  docHtml?: string; docUpdatedAt?: string; docUpdatedBy?: string; docVersions?: ProposalDocVersion[];
+}
 
 export const PROPOSAL_SECTION_DEFS: { key: string; title: string; hint: string }[] = [
   { key: 'problem', title: 'Problem Statement', hint: 'The challenge, who it affects, and why it matters.' },
@@ -78,6 +83,24 @@ export const proposalService = {
       persist();
     }
     return proposal;
+  },
+  saveDocument(grantId: string, html: string, by: string): GrantProposal {
+    const proposal = this.getProposal(grantId);
+    proposal.docHtml = html;
+    proposal.docUpdatedAt = new Date().toISOString();
+    proposal.docUpdatedBy = by;
+    proposal.updatedAt = proposal.docUpdatedAt;
+    persist();
+    return proposal;
+  },
+  snapshotDocument(grantId: string, by: string): ProposalDocVersion | undefined {
+    const proposal = this.getProposal(grantId);
+    if (!proposal.docHtml) return undefined;
+    const list = proposal.docVersions ?? [];
+    const version: ProposalDocVersion = { v: (list[list.length - 1]?.v ?? 0) + 1, savedAt: new Date().toISOString(), savedBy: by, html: proposal.docHtml };
+    proposal.docVersions = [...list, version].slice(-20); // keep the last 20
+    persist();
+    return version;
   },
   latestVersion(grantId: string): ProposalVersion | undefined {
     const proposal = this.getProposal(grantId);

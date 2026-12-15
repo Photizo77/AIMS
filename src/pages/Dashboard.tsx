@@ -36,6 +36,7 @@ import { GRANT_STAGES, daysUntil } from '@/data/grants';
 import { KpiTiles, VisualCard, GreenPill, FunnelChart, GreenDonut, GreenBars, CheckInHeatmap } from '@/components/dashboard/ExecVisuals';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 import { InnovationLeadPanel } from '@/components/innovations/InnovationLeadPanel';
+import { MyTeamTasks } from '@/components/innovations/MyTeamTasks';
 
 
 // ── Company feed (persisted) ──
@@ -1150,6 +1151,7 @@ function InnovatorDashboard() {
   return (
     <div className="space-y-6">
       <PageHero title="Innovation Pipeline" subtitle="Research execution, prototyping and production tracking" icon="lightbulb" />
+      <MyTeamTasks />
       {/* Stage counts — stat cards lead the page (no hero banner) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         {STAGES.map((s) => {

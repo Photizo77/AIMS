@@ -239,3 +239,17 @@ h1, h2, h3 { letter-spacing: -0.005em; }
 :is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:has(> .material-symbols-outlined) > .material-symbols-outlined {
   color: #fff;
 }
+
+/* Word-style proposal page (ProposalDocument) — Tailwind's reset strips these. */
+.proposal-page { font-family: Calibri, 'Segoe UI', Arial, sans-serif; }
+.proposal-page h1 { font-size: 1.7rem; font-weight: 800; color: #0B4D2E; margin: 0 0 .6rem; line-height: 1.25; }
+.proposal-page h2 { font-size: 1.2rem; font-weight: 700; color: #0F6B3E; margin: 1.4rem 0 .45rem; }
+.proposal-page h3 { font-size: 1.02rem; font-weight: 600; color: #0F6B3E; margin: 1rem 0 .35rem; }
+.proposal-page p { margin: 0 0 .7rem; }
+.proposal-page ul { list-style: disc; padding-left: 1.6rem; margin: 0 0 .7rem; }
+.proposal-page ol { list-style: decimal; padding-left: 1.6rem; margin: 0 0 .7rem; }
+.proposal-page blockquote { border-left: 3px solid #0F6B3E; padding-left: .9rem; color: #334155; margin: .6rem 0; }
+.proposal-page table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+.proposal-page td, .proposal-page th { border: 1px solid #cbd5e1; padding: .35rem .5rem; vertical-align: top; }
+.proposal-page th { background: #E3F3EA; color: #0B4D2E; font-weight: 700; text-align: left; }
+.proposal-page a { color: #0F6B3E; text-decoration: underline; }
