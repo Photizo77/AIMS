@@ -20,6 +20,7 @@ import { formatBytes } from '@/services/employeeDocsService';
 import { openFlagForED } from '@/components/grants/FlagForEDModal';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 type AccessLevel = 'full' | 'view' | 'flag' | 'none';
 
@@ -98,8 +99,6 @@ function formatDate(iso: string): string {
 export function Documents() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [versionDocId, setVersionDocId] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<DocRecord | null>(null);
@@ -121,15 +120,19 @@ export function Documents() {
   const allDocs = listDocs();
   const pinnedDocs = persona ? allDocs.filter((d) => persona.pinned.includes(d.id)) : [];
 
-  const filteredDocs = allDocs
-    .filter((doc) => {
-      if (doc.category !== activeCategory) return false;
-      if (filterType && doc.fileType !== filterType) return false;
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return doc.title.toLowerCase().includes(q) || doc.tags.some((t) => t.toLowerCase().includes(q)) || doc.uploadedBy.toLowerCase().includes(q);
-    })
+  const categoryDocs = allDocs
+    .filter((doc) => doc.category === activeCategory)
     .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+  const { filtered: filteredDocs, bar: docBar } = useAdvancedFilter(categoryDocs, {
+    id: 'documents', placeholder: 'Search title, tag or uploader…',
+    search: (d) => `${d.title} ${d.tags.join(' ')} ${d.uploadedBy}`,
+    date: (d) => d.uploadedAt, dateLabel: 'Uploaded',
+    fields: [
+      { key: 'type', label: 'File type', get: (d) => d.fileType },
+      { key: 'uploadedBy', label: 'Uploaded by', get: (d) => d.uploadedBy },
+      { key: 'versions', label: 'Versions', get: (d) => (d.versions.length > 1 ? 'Has revisions' : 'Single version') },
+    ],
+  });
 
   const goCategory = (key: DocCategory) => {
     setActiveCategory(key);
@@ -380,19 +383,7 @@ export function Documents() {
 
         {/* Filters + actions */}
         <div className="p-4 border-b border-slate-200 space-y-3">
-          <div className="flex flex-wrap gap-2 items-end">
-            <div className="flex-1 min-w-[200px]">
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Search</label>
-              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Title, tag, uploader…" className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-            </div>
-            <div className="min-w-[120px]">
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">File Type</label>
-              <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30">
-                <option value="">All Types</option>
-                <option value="PDF">PDF</option><option value="DOCX">DOCX</option><option value="XLSX">XLSX</option><option value="PNG">PNG</option><option value="JPG">JPG</option><option value="ZIP">ZIP</option>
-              </select>
-            </div>
-          </div>
+          {docBar}
           <div className="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">{filteredDocs.length} document{filteredDocs.length !== 1 ? 's' : ''}</span>

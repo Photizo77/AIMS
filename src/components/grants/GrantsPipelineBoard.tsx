@@ -8,6 +8,7 @@ import { CHIP, ACCENT } from '@/lib/uiTheme';
 import { KanbanCard, KanbanColumnBody, KanbanColumnHeader } from '@/components/ui/KanbanBoard';
 import { GRANT_STAGES, formatCurrency, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
 import { grantService } from '@/services/grantService';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 
 export function GrantsPipelineBoard() {
@@ -15,17 +16,24 @@ export function GrantsPipelineBoard() {
   const { showToast, addNotification } = useNotifications();
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('list');
-  const [searchQuery, setSearchQuery] = useState('');
   const [grants, setGrants] = useState<GrantRecord[]>(() => grantService.getCurrentGrants());
+
+  const { filtered, bar: grantBar } = useAdvancedFilter(grants, {
+    id: 'grants-pipeline', placeholder: 'Search grants, funders, pillars…',
+    search: (g) => `${g.title} ${g.funder} ${g.pillar} ${g.handler} ${g.topicCode ?? ''}`,
+    date: (g) => g.deadline, dateLabel: 'Deadline',
+    fields: [
+      { key: 'stage', label: 'Stage', get: (g) => GRANT_STAGES.find((s) => s.key === g.stage)?.label ?? g.stage },
+      { key: 'funder', label: 'Funder', get: (g) => g.funder },
+      { key: 'pillar', label: 'Pillar', get: (g) => g.pillar },
+      { key: 'handler', label: 'Handler', get: (g) => g.handler || 'Unassigned' },
+    ],
+    amount: { label: 'Amount requested', get: (g) => g.amountRequested },
+    exportRow: (g) => ({ Title: g.title, Funder: g.funder, Pillar: g.pillar, Handler: g.handler, Stage: g.stage, Deadline: g.deadline, 'Amount requested': g.amountRequested }),
+  });
 
   if (!user) return null;
   const canExpressInterest = user.role === 'GRANT_WRITER' || user.role === 'GRANTS_MANAGER';
-
-  const filtered = grants.filter((g) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return g.title.toLowerCase().includes(q) || g.funder.toLowerCase().includes(q) || g.pillar.toLowerCase().includes(q) || g.handler.toLowerCase().includes(q);
-  });
 
   const totalSecured = grants.filter((g) => g.stage === 'awarded').reduce((s, g) => s + (g.amountAwarded ?? 0), 0);
   const activeGrants = grants.filter((g) => !['awarded', 'declined'].includes(g.stage));
@@ -68,11 +76,8 @@ export function GrantsPipelineBoard() {
           <button onClick={() => setViewMode('kanban')} className={cn('px-4 py-1.5 rounded-md text-xs font-bold transition-all', viewMode === 'kanban' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700')}><span className="material-symbols-outlined text-[14px] align-middle mr-1">view_kanban</span>Kanban</button>
           <button onClick={() => setViewMode('list')} className={cn('px-4 py-1.5 rounded-md text-xs font-bold transition-all', viewMode === 'list' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700')}><span className="material-symbols-outlined text-[14px] align-middle mr-1">view_list</span>List</button>
         </div>
-        <div className="relative w-64">
-          <span className="material-symbols-outlined text-slate-400 text-[16px] absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search grants, funders, pillars…" className="w-full text-xs border border-slate-200 rounded-lg pl-8 pr-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-        </div>
       </div>
+      {grantBar}
 
       {/* Kanban */}
       {viewMode === 'kanban' && (

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 interface Vendor {
   id: string;
@@ -85,6 +86,28 @@ export function Procurement() {
     return styles[status] || 'bg-slate-100 text-slate-600';
   };
 
+  const { filtered: vendorView, bar: vendorBar } = useAdvancedFilter(vendors, {
+    id: 'procurement-vendors', placeholder: 'Search vendor, contact or email…',
+    search: (v) => `${v.name} ${v.contact} ${v.email} ${v.category}`,
+    fields: [
+      { key: 'category', label: 'Category', get: (v) => v.category },
+      { key: 'status', label: 'Status', get: (v) => v.status },
+      { key: 'rating', label: 'Rating', get: (v) => `${v.rating} stars` },
+    ],
+    exportRow: (v) => ({ Vendor: v.name, Category: v.category, Contact: v.contact, Email: v.email, Rating: v.rating, Status: v.status }),
+  });
+  const { filtered: poView, bar: poBar } = useAdvancedFilter(pos, {
+    id: 'procurement-pos', placeholder: 'Search PO number, vendor or items…',
+    search: (p) => `${p.id} ${p.vendor} ${p.items}`,
+    date: (p) => p.date,
+    fields: [
+      { key: 'status', label: 'Status', get: (p) => p.status },
+      { key: 'vendor', label: 'Vendor', get: (p) => p.vendor },
+    ],
+    amount: { label: 'Amount (UGX)', get: (p) => p.amount },
+    exportRow: (p) => ({ 'PO #': p.id, Vendor: p.vendor, Items: p.items, Amount: p.amount, Date: p.date, Status: p.status }),
+  });
+
   return (
     <div className="space-y-6">
       <PageHero title="Procurement & Vendors" subtitle="Manage suppliers, purchase orders, and procurement workflows" icon="local_shipping" />
@@ -134,6 +157,7 @@ export function Procurement() {
         </div>
 
         <div className="p-4">
+          {tab === 'vendors' ? vendorBar : poBar}
           {tab === 'vendors' ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -148,7 +172,7 @@ export function Procurement() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {vendors.map((v) => (
+                  {vendorView.map((v) => (
                     <tr key={v.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-2.5 font-bold text-slate-900">{v.name}</td>
                       <td className="py-2.5 text-slate-600 text-xs">{v.category}</td>
@@ -191,7 +215,7 @@ export function Procurement() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {pos.map((po) => (
+                  {poView.map((po) => (
                     <tr key={po.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-2.5 font-bold text-slate-900 font-mono text-xs">{po.id}</td>
                       <td className="py-2.5 text-slate-600 text-xs">{po.vendor}</td>

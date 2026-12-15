@@ -12,6 +12,7 @@ import { AIPanel } from '@/components/ai/AIPanel';
 import { requisitionPriceFlags, cashFlowForecast, type AiInsight } from '@/lib/aiEngine';
 import { getAllRequisitions } from '@/services/requisitionService';
 import { demoMode } from '@/lib/storage';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 interface Transaction {
   id: string;
@@ -198,6 +199,25 @@ export function Finance() {
     pct >= 75 ? 'text-aims-orange bg-aims-orange/10 border-aims-orange/20' :
     'text-aims-green bg-aims-green/10 border-aims-green/20';
 
+  // Advanced filters on the income / expenditure records and department budgets
+  const { filtered: recordView, bar: recordBar } = useAdvancedFilter(recordTab === 'income' ? financeService.getIncome() : financeService.getExpenses(), {
+    id: `finance-${recordTab}`, placeholder: 'Search source, payee or note…',
+    search: (r) => `${r.label} ${r.detail}`,
+    fields: [{ key: 'label', label: recordTab === 'income' ? 'Source' : 'Line', get: (r) => r.label }],
+    amount: { label: 'Amount (USD)', get: (r) => r.amount },
+    exportRow: (r) => ({ Item: r.label, Amount: r.amount, Detail: r.detail }),
+  });
+  const { filtered: budgetView, bar: budgetBar } = useAdvancedFilter(financeService.getBudgets(), {
+    id: 'finance-budgets', placeholder: 'Search department…',
+    search: (b) => b.dept,
+    fields: [
+      { key: 'dept', label: 'Department', get: (b) => b.dept },
+      { key: 'usage', label: 'Spend', get: (b) => (b.actual > b.budget ? 'Over budget' : b.actual / b.budget >= 0.8 ? '80–100% used' : 'Under 80% used') },
+    ],
+    amount: { label: 'Budget (USD)', get: (b) => b.budget },
+    exportRow: (b) => ({ Department: b.dept, Budget: b.budget, Actual: b.actual, 'Forecast %': b.forecastPct }),
+  });
+
   if (!user) return <div className="p-8 text-center text-slate-500">Loading…</div>;
 
   return (
@@ -307,9 +327,10 @@ export function Finance() {
           </div>
         </div>
 
+        {recordTab !== 'budget' ? recordBar : budgetBar}
         {recordTab !== 'budget' ? (
           <div className="space-y-2">
-            {(recordTab === 'income' ? financeService.getIncome() : financeService.getExpenses()).map((r) => (
+            {recordView.map((r) => (
               <div key={r.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
                 <div>
                   <p className="text-sm font-bold text-slate-900">{r.label}</p>
@@ -328,7 +349,7 @@ export function Finance() {
           </div>
         ) : (
           <div className="space-y-2">
-            {financeService.getBudgets().map((b) => {
+            {budgetView.map((b) => {
               const pct = Math.round((b.actual / b.budget) * 100);
               return (
                 <div key={b.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">

@@ -5,6 +5,7 @@ import { useNotifications } from '@/context/NotificationContext';
 import { exportRecordSheet } from '@/lib/export';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import type { Contract } from '@/types';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 const MOCK_CONTRACTS: Contract[] = [
   { id: 'con-1', employeeId: 'user-emp-001', employeeName: 'Company Administrator', type: 'permanent', startDate: '2025-06-15', salary: 45000, status: 'active', createdAt: '2025-06-15', updatedAt: '2025-06-15' },
@@ -23,7 +24,6 @@ const STATUS_STYLES: Record<Contract['status'], string> = {
 export function ContractsTab() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
-  const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const isED = user?.role === 'ED';
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
@@ -42,9 +42,17 @@ export function ContractsTab() {
     showToast({ title: 'Signature Deferred', message: `Signature on ${employee}'s contract deferred — kept on the queue.`, type: 'info' });
   };
 
-  const filtered = contracts.filter((c) =>
-    c.employeeName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const { filtered, bar } = useAdvancedFilter(contracts, {
+    id: 'hr-contracts', placeholder: 'Search by employee name…',
+    search: (c) => `${c.employeeName} ${c.type} ${c.status}`,
+    date: (c) => c.endDate ?? c.startDate, dateLabel: 'End date',
+    fields: [
+      { key: 'type', label: 'Type', get: (c) => c.type },
+      { key: 'status', label: 'Status', get: (c) => c.status },
+    ],
+    amount: { label: 'Salary', get: (c) => c.salary },
+    exportRow: (c) => ({ Employee: c.employeeName, Type: c.type, Start: c.startDate, End: c.endDate ?? '', Salary: c.salary, Status: c.status }),
+  });
 
   const handleAddContract = () => {
     setShowAddForm(true);
@@ -110,13 +118,7 @@ export function ContractsTab() {
         </div>
       )}
 
-      <input
-        type="text"
-        placeholder="Search by employee name..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-aims-mint/50 mb-4"
-      />
+      {bar}
 
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <table className="w-full text-sm">

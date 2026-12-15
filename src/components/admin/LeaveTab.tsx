@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { useLiveData } from '@/lib/useLiveData';
 import { leaveGet, decideLeave, requestMoreInfo, routeLeaveToED, fileLeaveRequest, type LeaveRequest } from '@/services/leaveService';
 import { STAFF_ROSTER } from '@/data/roster';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 const INPUT = 'w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30';
 const LEAVE_TYPES = ['Annual Leave', 'Sick Leave', 'Study Leave', 'Unpaid Leave', 'Compassionate Leave'];
@@ -37,6 +38,31 @@ export function LeaveTab() {
   const pending = leaveGet.pending();
   const approved = leaveGet.approved();
   const balances = leaveGet.balances();
+  const leaveFields = (extra: { key: string; label: string; get: (r: LeaveRequest) => string | undefined }[] = []) => [
+    { key: 'type', label: 'Leave type', get: (r: LeaveRequest) => r.type },
+    { key: 'name', label: 'Employee', get: (r: LeaveRequest) => r.name },
+    ...extra,
+  ];
+  const { filtered: pendingView, bar: pendingBar } = useAdvancedFilter(pending, {
+    id: 'hr-leave-pending', placeholder: 'Search employee or leave type…',
+    search: (r) => `${r.name} ${r.type} ${r.period}`,
+    fields: leaveFields([{ key: 'status', label: 'Status', get: (r) => r.status }]),
+    amount: { label: 'Days', get: (r) => r.days },
+  });
+  const { filtered: approvedView, bar: approvedBar } = useAdvancedFilter(approved, {
+    id: 'hr-leave-approved', placeholder: 'Search employee or leave type…',
+    search: (r) => `${r.name} ${r.type} ${r.period} ${r.decidedBy ?? ''}`,
+    date: (r) => r.decidedAt, dateLabel: 'Approved on',
+    fields: leaveFields([{ key: 'decidedBy', label: 'Approved by', get: (r) => r.decidedBy }]),
+    amount: { label: 'Days', get: (r) => r.days },
+    exportRow: (r) => ({ Employee: r.name, Type: r.type, Days: r.days, Period: r.period, 'Approved by': r.decidedBy ?? '' }),
+  });
+  const { filtered: balanceView, bar: balanceBar } = useAdvancedFilter(balances, {
+    id: 'hr-leave-balances', placeholder: 'Search employee…',
+    search: (b) => b.name,
+    amount: { label: 'Annual days left', get: (b) => b.annual },
+    exportRow: (b) => ({ Employee: b.name, Annual: b.annual, Sick: b.sick, Study: b.study }),
+  });
 
   const act = (r: LeaveRequest, status: 'approved' | 'denied') => {
     decideLeave(r.id, status, actor);
@@ -68,9 +94,10 @@ export function LeaveTab() {
           <h3 className="text-base font-bold text-slate-900">Pending & Routed Requests</h3>
           <button onClick={() => setShowFile(true)} className="px-3 py-1.5 bg-aims-navy text-white text-[10px] font-bold rounded-lg hover:bg-aims-navy/90 flex items-center gap-1"><span className="material-symbols-outlined text-[14px]">event_available</span>File Leave Request</button>
         </div>
+        {pendingBar}
         <div className="space-y-3">
           {pending.length === 0 && <p className="text-xs text-slate-400 italic">No pending leave requests.</p>}
-          {pending.map((r) => (
+          {pendingView.map((r) => (
             <div key={r.id} className="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
               <div className="flex items-start justify-between flex-wrap gap-3">
                 <div>
@@ -111,11 +138,12 @@ export function LeaveTab() {
       {/* Approved */}
       <div>
         <h3 className="text-base font-bold text-slate-900 mb-3">Approved (This Month)</h3>
+        {approvedBar}
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
           <table className="w-full text-left text-sm">
             <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Employee</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Type</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Days</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Period</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Approved By</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {approved.map((r) => (
+              {approvedView.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5 font-bold text-slate-900">{r.name}</td>
                   <td className="px-4 py-2.5 text-slate-600 text-xs">{r.type}</td>
@@ -133,11 +161,12 @@ export function LeaveTab() {
       {/* Balances */}
       <div>
         <h3 className="text-base font-bold text-slate-900 mb-3">Leave Balances (All Employees)</h3>
+        {balanceBar}
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
           <table className="w-full text-left text-sm">
             <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Employee</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Annual</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Sick</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Study</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {balances.map((b) => (
+              {balanceView.map((b) => (
                 <tr key={b.name} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5 font-bold text-slate-900">{b.name}</td>
                   <td className="px-4 py-2.5 text-slate-600 text-xs">{b.annual} days</td>

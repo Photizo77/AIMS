@@ -19,6 +19,7 @@ import {
   staffEmails,
 } from '@/services/attendanceService';
 import { LeaveTab } from './LeaveTab';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 type TabKey = 'presence' | 'historical' | 'leave' | 'anomalies' | 'punctuality';
 
@@ -53,11 +54,9 @@ export function AttendanceManagement() {
     const t = (location.state as { tab?: string } | null)?.tab;
     return (t === 'anomalies' || t === 'presence' || t === 'historical' || t === 'leave' || t === 'punctuality' ? t : 'presence') as TabKey;
   });
-  const [deptFilter, setDeptFilter] = useState('all');
   const [showMarkAbsence, setShowMarkAbsence] = useState(false);
   const [actOnViolation, setActOnViolation] = useState<string | null>(null);
   const [showReminder, setShowReminder] = useState(false);
-  const [employeeFilter, setEmployeeFilter] = useState('');
   useLiveData();
 
   const presence = attendanceGet.presence();
@@ -65,11 +64,27 @@ export function AttendanceManagement() {
   const violations = attendanceGet.violations();
   const anomalies = attendanceGet.anomalies();
   const counts = attendanceGet.counts();
-  const depts = ['all', ...Array.from(new Set(presence.map((p) => p.dept)))];
-  const visiblePresence = presence.filter((p) => (deptFilter === 'all' || p.dept === deptFilter) && (!employeeFilter || p.name.toLowerCase().includes(employeeFilter.toLowerCase())));
-  const visibleHistory = history
-    .filter((h) => (deptFilter === 'all' || h.dept === deptFilter) && (!employeeFilter || h.name.toLowerCase().includes(employeeFilter.toLowerCase())))
-    .sort((a, b) => (b.date > a.date ? 1 : -1));
+  const { filtered: visiblePresence, bar: presenceBar } = useAdvancedFilter(presence, {
+    id: 'attendance-presence', placeholder: 'Search employee, department or location…',
+    search: (p) => `${p.name} ${p.dept} ${p.location} ${p.note ?? ''}`,
+    fields: [
+      { key: 'dept', label: 'Department', get: (p) => p.dept },
+      { key: 'mode', label: 'Type', get: (p) => p.mode },
+      { key: 'checkedIn', label: 'Checked in', get: (p) => (p.checkIn && p.checkIn !== '-' && p.checkIn !== '—' ? 'Yes' : 'No') },
+    ],
+  });
+  const historySorted = [...history].sort((a, b) => (b.date > a.date ? 1 : -1));
+  const { filtered: visibleHistory, bar: historyBar } = useAdvancedFilter(historySorted, {
+    id: 'attendance-history', placeholder: 'Search employee or department…',
+    search: (h) => `${h.name} ${h.dept}`,
+    date: (h) => h.date,
+    fields: [
+      { key: 'dept', label: 'Department', get: (h) => h.dept },
+      { key: 'name', label: 'Employee', get: (h) => h.name },
+      { key: 'mode', label: 'Type', get: (h) => h.mode },
+      { key: 'status', label: 'Status', get: (h) => h.status },
+    ],
+  });
   const openViolations = violations.filter((v) => !v.resolved);
   const activeAnomalies = anomalies.filter((a) => !a.resolved);
 
@@ -146,12 +161,12 @@ export function AttendanceManagement() {
           <div className="flex items-center justify-between flex-wrap gap-3">
             <p className="text-sm font-bold text-slate-700">Current Time: <span className="text-aims-navy">{new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></p>
             <div className="flex gap-2 flex-wrap">
-              <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="text-xs border border-slate-200 rounded-lg px-3 py-2">{depts.map((d) => <option key={d} value={d}>{d === 'all' ? 'All departments' : d}</option>)}</select>
               <button onClick={() => exportPresence('pdf')} className="px-3 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90">Export Presence PDF</button>
               <button onClick={() => exportPresence('csv')} className="px-3 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-50">Export CSV</button>
             </div>
           </div>
 
+          {presenceBar}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-3 bg-aims-green/5 border border-aims-green/20 rounded-lg text-center"><p className="text-2xl font-extrabold text-aims-green">{counts.physical}</p><p className="text-[10px] font-bold text-slate-500 uppercase">Physical (geofenced)</p></div>
             <div className="p-3 bg-aims-navy/5 border border-aims-navy/20 rounded-lg text-center"><p className="text-2xl font-extrabold text-aims-navy">{counts.remote}</p><p className="text-[10px] font-bold text-slate-500 uppercase">Remote</p></div>
@@ -185,9 +200,8 @@ export function AttendanceManagement() {
       {activeTab === 'historical' && (
         <div className="space-y-4">
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-2 items-end">
-            <div><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Department</label><select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="text-xs border border-slate-200 rounded-lg px-3 py-2">{depts.map((d) => <option key={d} value={d}>{d === 'all' ? 'All departments' : d}</option>)}</select></div>
-            <div><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Employee</label><input type="text" value={employeeFilter} onChange={(e) => setEmployeeFilter(e.target.value)} placeholder="Filter by name…" className="text-xs border border-slate-200 rounded-lg px-3 py-2" /></div>
-            <div className="flex gap-2 ml-auto flex-wrap">
+            <div className="flex-1 min-w-[260px] [&>div]:mb-0">{historyBar}</div>
+            <div className="flex gap-2 ml-auto flex-wrap self-start">
               <button onClick={() => exportHistory('csv')} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90">CSV Export</button>
               <button onClick={() => exportHistory('pdf')} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90">PDF Export</button>
               <button onClick={() => setShowMarkAbsence(true)} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-50">Mark Absence</button>

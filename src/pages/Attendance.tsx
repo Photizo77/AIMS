@@ -10,6 +10,7 @@ import { OFFICE_GEOFENCE, haversineDistance, detectLocalIPv4s, matchesOfficeNetw
 import { attendanceGet, recordUserCheckIn, recordUserCheckOut, logGeofenceAttempt } from '@/services/attendanceService';
 import { leaveGet } from '@/services/leaveService';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   present: { label: 'Present', cls: 'bg-aims-green/15 text-aims-green' },
@@ -26,7 +27,6 @@ export function Attendance() {
   const [checkInMode, setCheckInMode] = useState<'physical' | 'remote'>('physical');
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState('');
 
   // ── LIVE personal stats + history (real aims_attendance register) ──
   useLiveData();
@@ -130,9 +130,16 @@ export function Attendance() {
     showToast({ title: 'Checked Out', message: 'You have successfully checked out.', type: 'success' });
   };
 
-  const filteredHistory = histRows.filter((r) => {
-    if (filterStatus && r.status !== filterStatus) return false;
-    return true;
+  const { filtered: filteredHistory, bar: historyBar } = useAdvancedFilter(histRows, {
+    id: 'attendance-mine', placeholder: 'Search date, location or status…',
+    search: (r) => `${r.date} ${r.location} ${r.status} ${r.mode}`,
+    date: (r) => r.date,
+    fields: [
+      { key: 'status', label: 'Status', get: (r) => r.status },
+      { key: 'mode', label: 'Mode', get: (r) => r.mode },
+      { key: 'location', label: 'Location', get: (r) => r.location },
+    ],
+    exportRow: (r) => ({ Date: r.date, 'Check in': r.checkIn, 'Check out': r.checkOut, Mode: r.mode, Location: r.location, Status: r.status, Hours: r.hours }),
   });
 
   if (!user) return <div className="p-8 text-center text-slate-500">Loading…</div>;
@@ -260,18 +267,8 @@ export function Attendance() {
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-bold text-slate-900">Attendance History</h3>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30"
-          >
-            <option value="">All statuses</option>
-            <option value="present">Present</option>
-            <option value="late">Late</option>
-            <option value="absent">Absent</option>
-            <option value="leave">On Leave</option>
-          </select>
         </div>
+        {historyBar}
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

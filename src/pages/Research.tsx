@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter'
 
 const projects = [
   { id:'R-2025-01', title:'Land Rights & Tenure Security in Northern Uganda',     lead:'Dr. Grace Atim',   funder:'EU',           budget:'UGX 480M', start:'Jan 2025', end:'Dec 2026', status:'Active',   pct:38 },
@@ -22,6 +23,28 @@ const statusStyle = (s: string): React.CSSProperties => {
 
 export function Research() {
   const [tab, setTab] = useState<'Projects'|'Publications'|'GIS'>('Projects')
+  const toUGX = (b: string) => { const m = b.match(/([\d.]+)\s*([MB])/i); return m ? Number(m[1]) * (m[2].toUpperCase() === 'B' ? 1e9 : 1e6) : 0 }
+  const { filtered: projectView, bar: projectBar } = useAdvancedFilter(projects, {
+    id: 'research-projects', placeholder: 'Search title, lead, funder or ID…',
+    search: (p) => `${p.id} ${p.title} ${p.lead} ${p.funder}`,
+    fields: [
+      { key: 'status', label: 'Status', get: (p) => p.status },
+      { key: 'funder', label: 'Funder', get: (p) => p.funder },
+      { key: 'lead', label: 'Lead', get: (p) => p.lead },
+    ],
+    amount: { label: 'Budget (UGX)', get: (p) => toUGX(p.budget) },
+    exportRow: (p) => ({ ID: p.id, Title: p.title, Lead: p.lead, Funder: p.funder, Budget: p.budget, Start: p.start, End: p.end, Status: p.status, Progress: `${p.pct}%` }),
+  })
+  const { filtered: pubView, bar: pubBar } = useAdvancedFilter(publications, {
+    id: 'research-publications', placeholder: 'Search title, journal or authors…',
+    search: (p) => `${p.title} ${p.journal} ${p.authors}`,
+    date: (p) => `${p.year}-01-01`, dateLabel: 'Year',
+    fields: [
+      { key: 'journal', label: 'Journal', get: (p) => p.journal },
+      { key: 'year', label: 'Year', get: (p) => String(p.year) },
+    ],
+    exportRow: (p) => ({ Title: p.title, Journal: p.journal, Year: p.year, Authors: p.authors }),
+  })
 
   return (
     <div>
@@ -72,7 +95,8 @@ export function Research() {
 
         {tab === 'Projects' && (
           <div style={{ padding:'24px' }} className="space-y-4">
-            {projects.map((p) => (
+            {projectBar}
+            {projectView.map((p) => (
               <div key={p.id} style={{ border:'1px solid #c3c6d0', borderRadius:'10px', padding:'18px', backgroundColor:'#f8f9ff' }} className="hover:shadow-md hover:-translate-y-0.5 transition-all">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex-1">
@@ -103,7 +127,8 @@ export function Research() {
 
         {tab === 'Publications' && (
           <div style={{ padding:'24px' }} className="space-y-4">
-            {publications.map((pub, i) => (
+            {pubBar}
+            {pubView.map((pub, i) => (
               <div key={i} style={{ border:'1px solid #c3c6d0', borderRadius:'10px', padding:'18px', backgroundColor:'#f8f9ff' }} className="hover:bg-[#eff4ff] cursor-pointer transition-colors">
                 <div className="flex items-start gap-4">
                   <span className="material-symbols-outlined" style={{ fontSize:'32px', color:'#0B4D2E', flexShrink:0 }}>article</span>

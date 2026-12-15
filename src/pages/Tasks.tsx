@@ -23,6 +23,7 @@ import { DashboardAiInsights } from '@/components/dashboard/DashboardAiInsights'
 import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { ProposalModal } from '@/components/innovations/ProposalModal';
 import { ACTIVE_STAFF } from '@/data/roster';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 const STATUS_CHIP: Record<string, string> = {
   draft: 'bg-slate-100 text-slate-600 border-slate-200',
@@ -46,7 +47,6 @@ export function Tasks() {
   const { showToast, addNotification } = useNotifications();
   const [searchParams, setSearchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('list');
-  const [searchQuery, setSearchQuery] = useState('');
   const [scope, setScope] = useState<'all' | 'mine'>('mine');
   const [, setTick] = useState(0);
   const refresh = () => setTick((v) => v + 1);
@@ -66,6 +66,24 @@ export function Tasks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlightReview]);
 
+  // Executing pipeline for the advanced filter (computed before the sign-in guard: hooks must run every render)
+  const seesAll = Boolean(user && ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN'].includes(user.role));
+  const projectPool = user
+    ? (scope === 'all' && seesAll ? innovationService.getAllProjects() : innovationService.getMyProjects(user.name)).filter(isExecutingProject)
+    : [];
+  const { filtered: visibleProjects, bar: projectBar } = useAdvancedFilter(projectPool, {
+    id: 'tasks-projects', placeholder: 'Search projects, leads or contributors…',
+    search: (p) => `${p.title} ${p.leadName} ${p.contributorNames.join(' ')} ${p.description}`,
+    date: (p) => p.updatedAt, dateLabel: 'Last updated',
+    fields: [
+      { key: 'stage', label: 'Stage', get: (p) => p.stage },
+      { key: 'lead', label: 'Lead', get: (p) => p.leadName },
+      { key: 'stalled', label: 'Time in stage', get: (p) => (p.daysInStage > 30 ? 'Over 30 days' : p.daysInStage > 14 ? '15–30 days' : 'Under 15 days') },
+    ],
+    amount: { label: 'Budget (UGX)', get: (p) => p.budget ?? 0 },
+    exportRow: (p) => ({ Project: p.title, Stage: p.stage, Lead: p.leadName, Progress: `${p.progressPercent}%`, 'Days in stage': p.daysInStage, Budget: p.budget ?? '' }),
+  });
+
   if (!user) return <div className="p-8 text-center text-slate-500">Loading…</div>;
 
   const canSeeAll = ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN'].includes(user.role);
@@ -81,10 +99,6 @@ export function Tasks() {
   const myPendingReview = pendingReview.filter((p) => p.leadName === user.name);
 
   // Executing pipeline (drafts/reviews/archives excluded from stage boards)
-  const projects = (scope === 'mine' ? myProjectsAll : canSeeAll ? allProjects : myProjectsAll).filter(isExecutingProject);
-  const visibleProjects = searchQuery.trim()
-    ? projects.filter((p) => p.title.toLowerCase().includes(searchQuery.toLowerCase()) || p.leadName.toLowerCase().includes(searchQuery.toLowerCase()) || p.contributorNames.some((c) => c.toLowerCase().includes(searchQuery.toLowerCase())))
-    : projects;
 
   // Dashboard widgets
   const myExecuting = myProjectsAll.filter(isExecutingProject);
@@ -332,11 +346,8 @@ export function Tasks() {
             <button onClick={() => setViewMode('list')} className={cn('px-4 py-1.5 rounded-md text-xs font-bold transition-all', viewMode === 'list' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>List</button>
           </div>
         </div>
-        <div className="relative w-56">
-          <span className="material-symbols-outlined text-slate-400 text-[16px] absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search projects, leads…" className="w-full text-xs border border-slate-200 rounded-lg pl-8 pr-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-        </div>
       </div>
+      {projectBar}
 
       {/* Kanban View */}
       {viewMode === 'kanban' && (

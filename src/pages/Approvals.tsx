@@ -12,6 +12,7 @@ import { type Requisition, type RequisitionStatus, requisitions, useRequisitions
 import { openFlagForED } from '@/components/grants/FlagForEDModal';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 type FinanceTab = 'drafts' | 'pushed' | 'returned' | 'history';
 
@@ -197,9 +198,6 @@ function FinanceRequisitionWorkspace({ userName }: { userName: string }) {
   const location = useLocation();
   const requisitions = useRequisitions();
   const [activeTab, setActiveTab] = useState<FinanceTab>('drafts');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterDept, setFilterDept] = useState('');
-  const [filterAmount, setFilterAmount] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(() => Boolean((location.state as { new?: boolean } | null)?.new));
   const [detail, setDetail] = useState<Requisition | null>(null);
@@ -232,22 +230,27 @@ function FinanceRequisitionWorkspace({ userName }: { userName: string }) {
     showToast({ title: 'Requisition Created', message: `${req.id} saved as a draft (Pending Finance Review).`, type: 'success' });
   };
 
-  const visibleReqs = useMemo(() => requisitions.filter((r) => {
+  const tabReqs = useMemo(() => requisitions.filter((r) => {
     if (activeTab === 'drafts' && !(r.status === 'draft' && r.requester === userName)) return false;
     if (activeTab === 'pushed' && r.status !== 'pushed') return false;
     if (activeTab === 'returned' && r.status !== 'returned') return false;
     if (activeTab === 'history' && !['approved', 'disbursed', 'rejected'].includes(r.status)) return false;
-    if (filterDept && r.dept !== filterDept) return false;
-    if (filterAmount === 'lt-5m' && r.amount >= 5000000) return false;
-    if (filterAmount === '5m-20m' && (r.amount < 5000000 || r.amount > 20000000)) return false;
-    if (filterAmount === 'gt-20m' && r.amount <= 20000000) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      if (!r.title.toLowerCase().includes(q) && !r.id.toLowerCase().includes(q) && !r.purpose.toLowerCase().includes(q)) return false;
-    }
     return true;
   }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
-  [activeTab, searchQuery, filterDept, filterAmount, userName, requisitions]);
+  [activeTab, userName, requisitions]);
+  const { filtered: visibleReqs, bar: reqBar } = useAdvancedFilter(tabReqs, {
+    id: 'approvals-requisitions', placeholder: 'Title, ID, purpose…',
+    search: (r) => `${r.title} ${r.id} ${r.purpose} ${r.requester} ${r.budgetLine}`,
+    date: (r) => r.updatedAt, dateLabel: 'Last updated',
+    fields: [
+      { key: 'dept', label: 'Department', get: (r) => r.dept },
+      { key: 'requester', label: 'Requester', get: (r) => r.requester },
+      { key: 'status', label: 'Status', get: (r) => r.status },
+      { key: 'budgetLine', label: 'Budget line', get: (r) => r.budgetLine },
+    ],
+    amount: { label: 'Amount (UGX)', get: (r) => r.amount },
+    exportRow: (r) => ({ ID: r.id, Title: r.title, Department: r.dept, Requester: r.requester, Amount: r.amount, Status: r.status, Updated: r.updatedAt }),
+  });
 
   const tabCounts = useMemo(() => ({
     drafts: requisitions.filter((r) => r.status === 'draft' && r.requester === userName).length,
@@ -318,22 +321,7 @@ function FinanceRequisitionWorkspace({ userName }: { userName: string }) {
       {/* Advanced Filter */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <div className="flex flex-wrap gap-2 items-end">
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Search</label>
-            <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Title, ID, purpose…" className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-          </div>
-          <div className="min-w-[140px]">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Department</label>
-            <select value={filterDept} onChange={(e) => setFilterDept(e.target.value)} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30">
-              <option value="">All depts</option><option>Finance</option><option>Grants</option><option>Innovation</option><option>HR</option><option>IT</option>
-            </select>
-          </div>
-          <div className="min-w-[140px]">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Amount Range</label>
-            <select value={filterAmount} onChange={(e) => setFilterAmount(e.target.value)} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30">
-              <option value="">Any amount</option><option value="lt-5m">&lt; UGX 5M</option><option value="5m-20m">UGX 5M – 20M</option><option value="gt-20m">&gt; UGX 20M</option>
-            </select>
-          </div>
+          <div className="flex-1 min-w-[260px] [&>div]:mb-0">{reqBar}</div>
           {(activeTab === 'drafts' || activeTab === 'returned') && (
             <div className="flex gap-2 flex-shrink-0">
               <button onClick={() => showToast({ title: 'Template Loaded', message: 'Standard requisition template loaded from Shared Reference Library.', type: 'success' })} className="px-4 py-2 bg-aims-green/10 text-aims-green border border-aims-green/30 text-xs font-bold rounded-lg hover:bg-aims-green/20 transition-colors flex items-center gap-1.5">
@@ -521,7 +509,17 @@ function EDApprovalQueue() {
   const [, setFlagVersion] = useState(0);
   useEffect(() => subscribeFlags(() => setFlagVersion((v) => v + 1)), []);
   const requisitions = useRequisitions();
-  const pending = requisitions.filter((r) => r.status === 'pushed');
+  const { filtered: pending, bar: pendingBar } = useAdvancedFilter(requisitions.filter((r) => r.status === 'pushed'), {
+    id: 'approvals-ed', placeholder: 'Title, ID, requester…',
+    search: (r) => `${r.title} ${r.id} ${r.purpose} ${r.requester}`,
+    date: (r) => r.updatedAt, dateLabel: 'Last updated',
+    fields: [
+      { key: 'dept', label: 'Department', get: (r) => r.dept },
+      { key: 'requester', label: 'Requester', get: (r) => r.requester },
+    ],
+    amount: { label: 'Amount (UGX)', get: (r) => r.amount },
+    exportRow: (r) => ({ ID: r.id, Title: r.title, Department: r.dept, Requester: r.requester, Amount: r.amount, Status: r.status }),
+  });
   const openFlags = flagService.getOpenFlags();
 
   const resolveFlag = (id: string) => {
@@ -604,6 +602,7 @@ function EDApprovalQueue() {
 
       <div className="space-y-3">
         <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Requisitions & Payslips Awaiting Decision</p>
+        {pendingBar}
         {pending.length === 0 && <div className="bg-white rounded-xl border border-slate-200 p-12 text-center"><p className="text-sm text-slate-400 italic">No requisitions awaiting approval.</p></div>}
         {pending.map((r) => {
           const isExp = expandedId === r.id;
@@ -650,11 +649,23 @@ function EDApprovalQueue() {
 
 // ── READ-ONLY VIEW (CD — Approvals in Progress) ──
 function ReadonlyApprovals() {
-  const all = requisitions;
+  const { filtered: all, bar: allBar } = useAdvancedFilter(requisitions, {
+    id: 'approvals-cd', placeholder: 'Title, ID, requester…',
+    search: (r) => `${r.title} ${r.id} ${r.purpose} ${r.requester}`,
+    date: (r) => r.updatedAt, dateLabel: 'Last updated',
+    fields: [
+      { key: 'dept', label: 'Department', get: (r) => r.dept },
+      { key: 'requester', label: 'Requester', get: (r) => r.requester },
+      { key: 'status', label: 'Status', get: (r) => r.status },
+    ],
+    amount: { label: 'Amount (UGX)', get: (r) => r.amount },
+    exportRow: (r) => ({ ID: r.id, Title: r.title, Department: r.dept, Requester: r.requester, Amount: r.amount, Status: r.status }),
+  });
   const [detail, setDetail] = useState<Requisition | null>(null);
   return (
     <div className="space-y-6">
       <PageHero title="Approvals in Progress" subtitle="Read-only status tracker — where requisitions and payslips sit in ED's pipeline" icon="approval" />
+      {allBar}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead><tr className="border-b border-slate-200 bg-slate-50">

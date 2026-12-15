@@ -31,6 +31,7 @@ import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { PageHero } from '@/components/ui/PageHero';
 import { listPendingSubmissions, listOnboarding, approveSubmission, rejectSubmission } from '@/services/employeeService';
 import { printBlankEmployeeForm, employeeFormShareLink } from '@/lib/employeeFormTemplate';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 type TabKey = 'directory' | 'onboarding' | 'offboarding' | 'roles' | 'audit';
 
@@ -66,10 +67,6 @@ export function UserManagement() {
   useLiveData();
 
   // Directory filters
-  const [search, setSearch] = useState('');
-  const [filterRole, setFilterRole] = useState('all');
-  const [filterDept, setFilterDept] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
 
   const [showAddHire, setShowAddHire] = useState(false);
@@ -80,7 +77,6 @@ export function UserManagement() {
   const [roleSearch, setRoleSearch] = useState('');
   const [roleTarget, setRoleTarget] = useState<ManagedUser | null>(null);
   const [newRole, setNewRole] = useState<Role>('GRANT_WRITER');
-  const [auditFilter, setAuditFilter] = useState('');
   const [showTemplate, setShowTemplate] = useState(false);
   const [stepModal, setStepModal] = useState<{ obId: string; stepId: string } | null>(null);
   const [submittedById, setSubmittedById] = useState<string | null>(null);
@@ -89,24 +85,32 @@ export function UserManagement() {
   const audit = userOpsGet.audit();
   const onboardees = userOpsGet.onboardees();
   const pendingForms = listPendingSubmissions();
-  const depts = Array.from(new Set(users.map((u) => u.department)));
 
-  const filteredUsers = users.filter((u) => {
-    const q = search.toLowerCase();
-    if (q && !u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) return false;
-    if (filterRole !== 'all' && u.role !== filterRole) return false;
-    if (filterDept !== 'all' && u.department !== filterDept) return false;
-    if (filterStatus !== 'all' && u.status !== filterStatus) return false;
-    return true;
+  const { filtered: filteredUsers, bar: userBar } = useAdvancedFilter(users, {
+    id: 'users-directory', placeholder: 'Search name, email, ID or position…',
+    search: (u) => `${u.name} ${u.email} ${u.userCode} ${u.position}`,
+    fields: [
+      { key: 'role', label: 'Role', get: (u) => ROLE_LABELS[u.role] ?? u.role },
+      { key: 'department', label: 'Department', get: (u) => u.department },
+      { key: 'status', label: 'Status', get: (u) => u.status },
+      { key: 'provisioned', label: 'Provisioned', get: (u) => (u.provisioned ? 'Yes' : 'No') },
+      { key: 'mfa', label: 'MFA', get: (u) => (u.mfaEnabled ? 'On' : 'Off') },
+    ],
+    exportRow: (u) => ({ ID: u.userCode, Name: u.name, Email: u.email, Role: ROLE_LABELS[u.role] ?? u.role, Department: u.department, Status: u.status }),
   });
   const activeCount = users.filter((u) => u.status === 'active').length;
   const inactiveCount = users.filter((u) => u.status === 'inactive').length;
 
-  const filteredAudit = audit.filter((a) => {
-    const q = auditFilter.toLowerCase();
-    if (!q) return true;
-    return a.user.toLowerCase().includes(q) || a.action.toLowerCase().includes(q) || a.by.toLowerCase().includes(q);
+  const { filtered: filteredAudit, bar: auditBar } = useAdvancedFilter(audit, {
+    id: 'users-audit', placeholder: 'Filter by user, action…',
+    search: (a) => `${a.user} ${a.action} ${a.by}`,
+    date: (a) => a.ts, dateLabel: 'Time',
+    fields: [
+      { key: 'by', label: 'Done by', get: (a) => a.by },
+      { key: 'user', label: 'User', get: (a) => a.user },
+    ],
   });
+
 
   const exportAudit = () => {
     if (filteredAudit.length === 0) { showToast({ title: 'Nothing to Export', message: 'No audit rows match your filter.', type: 'error' }); return; }
@@ -167,12 +171,7 @@ export function UserManagement() {
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or email…" className="flex-1 min-w-[180px] text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-              <select value={filterRole} onChange={(e) => setFilterRole(e.target.value)} className="text-xs border border-slate-200 rounded-lg px-3 py-2"><option value="all">All roles</option>{Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              <select value={filterDept} onChange={(e) => setFilterDept(e.target.value)} className="text-xs border border-slate-200 rounded-lg px-3 py-2"><option value="all">All departments</option>{depts.map((d) => <option key={d}>{d}</option>)}</select>
-              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="text-xs border border-slate-200 rounded-lg px-3 py-2"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
-            </div>
+            {userBar}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -386,10 +385,10 @@ export function UserManagement() {
           <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
             <h3 className="text-base font-bold text-slate-900">User Account Action Log</h3>
             <div className="flex gap-2">
-              <input type="text" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)} placeholder="Filter by user, action…" className="text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
               <button onClick={exportAudit} className="px-3 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90 flex items-center gap-1"><span className="material-symbols-outlined text-[14px]">download</span>Export CSV</button>
             </div>
           </div>
+          {auditBar}
           <div className="space-y-0 relative">
             <div className="absolute left-[11px] top-2 bottom-2 w-0.5 bg-slate-200" />
             {filteredAudit.map((a) => (

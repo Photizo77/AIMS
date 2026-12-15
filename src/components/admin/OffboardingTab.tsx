@@ -14,6 +14,7 @@ import { useLiveData } from '@/lib/useLiveData';
 import { sendEmail } from '@/lib/email';
 import { STAFF_ROSTER } from '@/data/roster';
 import { offboardGet, startOffboarding, advanceOffboardStep, advanceByLabel, logReminder, type Offboardee } from '@/services/offboardingService';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 function stepCount(steps: { done: boolean }[]): { done: number; total: number; pct: number } {
   const done = steps.filter((s) => s.done).length;
@@ -28,6 +29,17 @@ export function OffboardingTab() {
   const [showStart, setShowStart] = useState(false);
   useLiveData();
   const cases = offboardGet.cases();
+  const { filtered: caseView, bar: caseBar } = useAdvancedFilter(cases, {
+    id: 'hr-offboarding', placeholder: 'Search name, role or department…',
+    search: (c) => `${c.name} ${c.role} ${c.dept} ${c.reason ?? ''} ${c.handoverTo ?? ''}`,
+    date: (c) => c.exitDate, dateLabel: 'Exit date',
+    fields: [
+      { key: 'dept', label: 'Department', get: (c) => c.dept },
+      { key: 'exitType', label: 'Exit type', get: (c) => c.exitType },
+      { key: 'progress', label: 'Progress', get: (c) => (c.steps.every((x) => x.done) ? 'Complete' : 'In progress') },
+    ],
+    exportRow: (c) => ({ Name: c.name, Role: c.role, Department: c.dept, 'Exit date': c.exitDate, 'Steps done': `${c.steps.filter((x) => x.done).length}/${c.steps.length}` }),
+  });
 
   const actor = user?.name ?? 'HR';
 
@@ -56,7 +68,8 @@ export function OffboardingTab() {
           <span className="material-symbols-outlined text-[15px]">person_remove</span>Start Offboarding
         </button>
       </div>
-      {cases.map((ob) => {
+      {caseBar}
+      {caseView.map((ob) => {
         const { done, total, pct } = stepCount(ob.steps);
         const remaining = total - done;
         return (

@@ -11,6 +11,7 @@ import { getDirectoryEntries, type DirectoryEntry } from '@/services/employeeSer
 import { openEmployeeOnboarding } from '@/components/hr/EmployeeOnboardingForm';
 import { contractsFor, contractsByName, addContract, contractGet, type ContractRecord } from '@/services/contractService';
 import { ContractScanViewer } from '@/components/hr/ContractScanViewer';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 // Unified staff roster — the single source of truth for people
 const MOCK_EMPLOYEES: (User & { position: string })[] = ACTIVE_STAFF.map((s) => ({
@@ -20,9 +21,6 @@ const MOCK_EMPLOYEES: (User & { position: string })[] = ACTIVE_STAFF.map((s) => 
 
 export function PeopleTab({ focusUserId }: { focusUserId?: string }) {
   const { user } = useAuth();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterDept, setFilterDept] = useState('all');
-  const [filterPosition, setFilterPosition] = useState('all');
   const [selectedEmployee, setSelectedEmployee] = useState<(User & { position: string }) | DirectoryEntry | null>(null);
   const [viewingContract, setViewingContract] = useState<ContractRecord | null>(null);
   const live = useLiveData();
@@ -64,14 +62,17 @@ export function PeopleTab({ focusUserId }: { focusUserId?: string }) {
     }
   };
 
-  const departments = ['all', ...Array.from(new Set(employees.map(e => e.department)))];
-  const positions = ['all', ...Array.from(new Set(employees.map(e => e.position)))];
-
-  const filtered = employees.filter(emp => {
-    const matchesSearch = emp.name.toLowerCase().includes(searchQuery.toLowerCase()) || emp.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesDept = filterDept === 'all' || emp.department === filterDept;
-    const matchesPos = filterPosition === 'all' || emp.position === filterPosition;
-    return matchesSearch && matchesDept && matchesPos;
+  const { filtered, bar } = useAdvancedFilter(employees, {
+    id: 'hr-people', placeholder: 'Search by name, email or position…',
+    search: (e) => `${e.name} ${e.email} ${e.position} ${e.department}`,
+    date: (e) => e.createdAt, dateLabel: 'Joined',
+    fields: [
+      { key: 'department', label: 'Department', get: (e) => e.department },
+      { key: 'position', label: 'Position', get: (e) => e.position },
+      { key: 'role', label: 'Role', get: (e) => String(e.role).replace(/_/g, ' ') },
+      { key: 'status', label: 'Status', get: (e) => e.status },
+    ],
+    exportRow: (e) => ({ Name: e.name, Email: e.email, Position: e.position, Department: e.department, Status: e.status }),
   });
 
   return (
@@ -87,13 +88,7 @@ export function PeopleTab({ focusUserId }: { focusUserId?: string }) {
       </div>
 
       {/* ADVANCED FILTERS */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 mb-4 space-y-3">
-        <input type="text" placeholder="Search by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-aims-green/50" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <select value={filterDept} onChange={(e) => setFilterDept(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg text-sm"><option value="all">All Departments</option>{departments.filter(d => d !== 'all').map(d => <option key={d}>{d}</option>)}</select>
-          <select value={filterPosition} onChange={(e) => setFilterPosition(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg text-sm"><option value="all">All Positions</option>{positions.filter(p => p !== 'all').map(p => <option key={p}>{p}</option>)}</select>
-        </div>
-      </div>
+      {bar}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map(employee => (

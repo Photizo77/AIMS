@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { KNOWLEDGE_RESOURCES } from '@/data/knowledgeResources';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 const TYPE_CONFIG: Record<string, { icon: string; color: string; bg: string }> = {
   document: { icon: 'description', color: 'text-aims-navy', bg: 'bg-blue-50' },
@@ -13,20 +14,22 @@ const TYPE_CONFIG: Record<string, { icon: string; color: string; bg: string }> =
 
 export function Knowledge() {
   const [filterType, setFilterType] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const filtered = KNOWLEDGE_RESOURCES.filter(r => {
-    const matchesType = filterType === 'all' || r.type === filterType;
-    const matchesSearch = r.title.toLowerCase().includes(searchQuery.toLowerCase()) || r.category.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesType && matchesSearch;
+  const { filtered, bar } = useAdvancedFilter(KNOWLEDGE_RESOURCES.filter((r) => filterType === 'all' || r.type === filterType), {
+    id: 'knowledge', placeholder: 'Search resources…',
+    search: (r) => `${r.title} ${r.category} ${r.description} ${r.uploadedBy}`,
+    date: (r) => r.uploadedAt, dateLabel: 'Uploaded',
+    fields: [
+      { key: 'category', label: 'Category', get: (r) => r.category },
+      { key: 'uploadedBy', label: 'Uploaded by', get: (r) => r.uploadedBy },
+    ],
   });
 
   return (
     <div>
       <PageHero title="Knowledge Base" subtitle="Documents, videos, audio recordings, and photos" icon="menu_book" />
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <input type="text" placeholder="Search resources..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-aims-green/50" />
+      <div className="flex flex-col sm:flex-row sm:items-start gap-3 mb-6">
+        <div className="flex-1 [&>div]:mb-0">{bar}</div>
         <div className="flex gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto">
           {['all', 'document', 'video', 'audio', 'photo'].map(t => (
             <button key={t} onClick={() => setFilterType(t)} className={cn('px-3 py-2 rounded-lg text-xs font-bold capitalize whitespace-nowrap transition-colors', filterType === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>

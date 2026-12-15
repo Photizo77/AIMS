@@ -15,6 +15,7 @@ import { exportCsv } from '@/lib/export';
 import { crmGet, addContact, updateContact, removeContact, type NewContactInput } from '@/services/crmService';
 import type { CRMContact, CRMContactType } from '@/types';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 const TYPE_COLORS: Record<string, string> = { donor: 'bg-green-100 text-green-700', government: 'bg-blue-100 text-blue-700', partner: 'bg-purple-100 text-purple-700', vendor: 'bg-amber-100 text-amber-700', media: 'bg-pink-100 text-pink-700', other: 'bg-slate-100 text-slate-600' };
 
@@ -26,13 +27,23 @@ const EMPTY_FORM: NewContactInput = { name: '', organization: '', email: '', pho
 export function CRM() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
-  const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
-  const [filterOrg, setFilterOrg] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<NewContactInput>(EMPTY_FORM);
   useLiveData();
+
+  const allContacts = crmGet();
+  const { filtered, bar: contactBar } = useAdvancedFilter(allContacts.filter((c) => filterType === 'all' || c.type === filterType), {
+    id: 'crm-contacts', placeholder: 'Search name, email, organization or notes…',
+    search: (c) => `${c.name} ${c.email} ${c.organization} ${c.phone} ${c.notes}`,
+    date: (c) => c.lastContact, dateLabel: 'Last contact',
+    fields: [
+      { key: 'organization', label: 'Organization', get: (c) => c.organization },
+      { key: 'type', label: 'Type', get: (c) => c.type },
+    ],
+    exportRow: (c) => ({ Name: c.name, Organization: c.organization, Email: c.email, Phone: c.phone, Type: c.type, 'Last contact': c.lastContact }),
+  });
 
   const canAccess = user?.role === 'CD' || user?.role === 'ED' || user?.role === 'COMPANY_ADMIN';
 
@@ -45,15 +56,6 @@ export function CRM() {
       </div>
     );
   }
-
-  const contacts = crmGet();
-
-  const filtered = contacts.filter((c) => {
-    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = filterType === 'all' || c.type === filterType;
-    const matchesOrg = !filterOrg || c.organization.toLowerCase().includes(filterOrg.toLowerCase());
-    return matchesSearch && matchesType && matchesOrg;
-  });
 
   const openNew = () => { setEditingId(null); setForm(EMPTY_FORM); setShowForm(true); };
   const openEdit = (c: CRMContact) => { setEditingId(c.id); setForm({ name: c.name, organization: c.organization, email: c.email, phone: c.phone, type: c.type, lastContact: c.lastContact, notes: c.notes }); setShowForm(true); };
@@ -88,10 +90,7 @@ export function CRM() {
 
       {/* Filters */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 mb-6 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input type="text" placeholder="Search by name or email..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-aims-green/50" />
-          <input type="text" placeholder="Filter by organization..." value={filterOrg} onChange={(e) => setFilterOrg(e.target.value)} className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-aims-green/50" />
-        </div>
+        <div className="[&>div]:mb-0">{contactBar}</div>
         <div className="flex flex-wrap gap-2 items-center">
           {['all', 'donor', 'government', 'partner', 'vendor', 'media', 'other'].map((t) => (
             <button key={t} onClick={() => setFilterType(t)} className={cn('px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors', filterType === t ? 'bg-aims-navy text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')}>{t}</button>

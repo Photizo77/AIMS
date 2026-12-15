@@ -18,6 +18,7 @@ import { AIPanel } from '@/components/ai/AIPanel';
 import { grantPipelineInsights } from '@/lib/aiEngine';
 import { useLiveData } from '@/lib/useLiveData';
 import { GrantHistory } from '@/components/grants/GrantHistory';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 
 // Roles that see the FULL org-wide pipeline on this page
@@ -47,8 +48,6 @@ export function Grants() {
   const { showToast } = useNotifications();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
-  const [stageFilter, setStageFilter] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('list');
   const [scope, setScope] = useState<'mine' | 'shared'>('mine');
   const [showAdd, setShowAdd] = useState(false);
@@ -93,6 +92,27 @@ export function Grants() {
     });
   }
 
+  // Advanced filter for the writer workspace (before the guards: hooks run on every render)
+  const writerPool = user
+    ? grantService.getCurrentGrants()
+        .filter((g) => scope === 'shared' || g.handler === user.name || g.contributors.includes(user.name))
+        .filter((g) => showClosed || (g.stage !== 'awarded' && g.stage !== 'declined'))
+        .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
+    : [];
+  const { filtered: visible, bar: grantBar } = useAdvancedFilter(writerPool, {
+    id: 'grants-writer', placeholder: 'Title, funder, pillar…',
+    search: (g) => `${g.title} ${g.funder} ${g.pillar} ${g.handler} ${g.topicCode ?? ''}`,
+    date: (g) => g.deadline, dateLabel: 'Deadline',
+    fields: [
+      { key: 'stage', label: 'Stage', get: (g) => GRANT_STAGES.find((s) => s.key === g.stage)?.label ?? g.stage },
+      { key: 'funder', label: 'Funder', get: (g) => g.funder },
+      { key: 'pillar', label: 'Pillar', get: (g) => g.pillar },
+      { key: 'handler', label: 'Handler', get: (g) => g.handler },
+    ],
+    amount: { label: 'Amount requested', get: (g) => g.amountRequested },
+    exportRow: (g) => ({ Title: g.title, Funder: g.funder, Pillar: g.pillar, Handler: g.handler, Stage: g.stage, Deadline: g.deadline, 'Amount requested': g.amountRequested }),
+  });
+
   if (!user) return <div className="p-8 text-center text-slate-500">Loading…</div>;
 
   // ── CD / ED / Admins: FULL org-wide pipeline board ──
@@ -126,18 +146,6 @@ export function Grants() {
   const allLiveGrants = grantService.getCurrentGrants();
   const myGrants = allLiveGrants.filter((g) => g.handler === userName || g.contributors.includes(userName));
   const showAll = scope === 'shared';
-  const visibleBase = showAll ? allLiveGrants : myGrants;
-
-  const visible = visibleBase.filter((g) => {
-    const isClosed = g.stage === 'awarded' || g.stage === 'declined';
-    if (!showClosed && isClosed) return false;
-    if (stageFilter && g.stage !== stageFilter) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      if (!g.title.toLowerCase().includes(q) && !g.funder.toLowerCase().includes(q) && !g.pillar.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  }).sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
 
   const activeMine = myGrants.filter((g) => !['awarded', 'declined'].includes(g.stage));
   const nextDeadline = activeMine.length > 0 ? activeMine.reduce((min, g) => daysUntil(g.deadline) < daysUntil(min.deadline) ? g : min) : null;
@@ -202,17 +210,7 @@ export function Grants() {
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <div className="flex flex-wrap gap-2 items-end">
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Search My Grants</label>
-            <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Title, funder, pillar…" className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-          </div>
-          <div className="min-w-[150px]">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Stage</label>
-            <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30">
-              <option value="">All stages</option>
-              {GRANT_STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
-          </div>
+          <div className="flex-1 min-w-[260px] [&>div]:mb-0">{grantBar}</div>
           <div className="min-w-[140px]">
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Scope</label>
             <select value={showClosed ? 'all' : 'active'} onChange={(e) => setShowClosed(e.target.value === 'all')} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30">

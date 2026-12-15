@@ -3,7 +3,7 @@
 // AIMS — Inventory Management (Admin Only)
 // ============================================================
 
-import { useState } from 'react';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 interface InventoryItem {
   id: string;
@@ -25,15 +25,17 @@ const MOCK_INVENTORY: InventoryItem[] = [
 ];
 
 export function InventoryManager() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterCategory, setFilterCategory] = useState<string>('all');
-
-  const categories = ['all', ...Array.from(new Set(MOCK_INVENTORY.map((i) => i.category)))];
-
-  const filtered = MOCK_INVENTORY.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = filterCategory === 'all' || item.category === filterCategory;
-    return matchesSearch && matchesCategory;
+  const { filtered, bar } = useAdvancedFilter(MOCK_INVENTORY, {
+    id: 'inventory-items', placeholder: 'Search inventory…',
+    search: (i) => `${i.name} ${i.category} ${i.location}`,
+    date: (i) => i.lastUpdated, dateLabel: 'Last updated',
+    fields: [
+      { key: 'category', label: 'Category', get: (i) => i.category },
+      { key: 'location', label: 'Location', get: (i) => i.location },
+      { key: 'level', label: 'Stock level', get: (i) => (i.quantity < i.minStock ? 'Low stock' : 'In stock') },
+    ],
+    amount: { label: 'Quantity', get: (i) => i.quantity },
+    exportRow: (i) => ({ Item: i.name, Category: i.category, Quantity: i.quantity, 'Min stock': i.minStock, Location: i.location }),
   });
 
   const lowStockCount = MOCK_INVENTORY.filter((i) => i.quantity < i.minStock).length;
@@ -51,24 +53,7 @@ export function InventoryManager() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-4">
-        <input
-          type="text"
-          placeholder="Search inventory..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm"
-        />
-        <select
-          value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-          className="px-3 py-2 border border-gray-200 rounded-lg text-sm"
-        >
-          {categories.map((cat) => (
-            <option key={cat} value={cat} className="capitalize">{cat}</option>
-          ))}
-        </select>
-      </div>
+      {bar}
 
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <table className="w-full text-sm">

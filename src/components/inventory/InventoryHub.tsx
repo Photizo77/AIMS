@@ -8,6 +8,7 @@
 // ============================================================
 
 import { useState } from 'react';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
@@ -53,17 +54,75 @@ export function InventoryHub() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
   const [activeTab, setActiveTab] = useState<TabKey>('assets');
-  const [assetSearch, setAssetSearch] = useState('');
   useLiveData();
 
   const isED = user?.role === 'ED';
 
   const assets = inventoryGet.assets().filter((a) => a.status === 'active' || a.status === 'retired');
-  const visibleAssets = assets.filter((a) => !assetSearch || a.name.toLowerCase().includes(assetSearch.toLowerCase()) || a.tag.toLowerCase().includes(assetSearch.toLowerCase()) || a.custodian.toLowerCase().includes(assetSearch.toLowerCase()));
   const stock = inventoryGet.stock();
   const reorders = inventoryGet.reorders();
   const assignments = inventoryGet.assignments();
   const maintenance = inventoryGet.maintenance();
+  const money = (v: string) => Number(String(v).replace(/[^0-9.]/g, '')) || 0;
+
+  // ── Advanced filters (one per list) ──
+  const { filtered: visibleAssets, bar: assetBar } = useAdvancedFilter(assets, {
+    id: 'inventory-assets', placeholder: 'Search asset, tag, custodian or vendor…',
+    search: (a) => `${a.name} ${a.tag} ${a.custodian} ${a.vendor} ${a.category}`,
+    date: (a) => a.acquired, dateLabel: 'Acquired',
+    fields: [
+      { key: 'category', label: 'Category', get: (a) => a.category },
+      { key: 'condition', label: 'Condition', get: (a) => a.condition },
+      { key: 'custodian', label: 'Custodian', get: (a) => a.custodian },
+      { key: 'vendor', label: 'Vendor', get: (a) => a.vendor },
+      { key: 'status', label: 'Status', get: (a) => a.status },
+    ],
+    amount: { label: 'Value', get: (a) => money(a.value) },
+  });
+  const { filtered: stockView, bar: stockBar } = useAdvancedFilter(stock, {
+    id: 'inventory-stock', placeholder: 'Search item, supplier or location…',
+    search: (s) => `${s.name} ${s.category ?? ''} ${s.supplier ?? ''} ${s.location ?? ''}`,
+    fields: [
+      { key: 'level', label: 'Stock level', get: (s) => (s.qty < s.threshold ? 'Low stock' : 'In stock') },
+      { key: 'category', label: 'Category', get: (s) => s.category },
+      { key: 'location', label: 'Location', get: (s) => s.location },
+      { key: 'supplier', label: 'Supplier', get: (s) => s.supplier },
+    ],
+    amount: { label: 'Quantity', get: (s) => s.qty },
+    exportRow: (s) => ({ Item: s.name, Quantity: `${s.qty} ${s.unit}`, Threshold: `${s.threshold} ${s.unit}`, Status: s.qty < s.threshold ? 'Low Stock' : 'In Stock' }),
+  });
+  const { filtered: reorderView, bar: reorderBar } = useAdvancedFilter(reorders, {
+    id: 'inventory-reorders', placeholder: 'Search item or vendor…',
+    search: (r) => `${r.item} ${r.selectedVendor ?? ''} ${r.vendors.map((v) => v.name).join(' ')}`,
+    fields: [
+      { key: 'status', label: 'Status', get: (r) => r.status },
+      { key: 'vendor', label: 'Selected vendor', get: (r) => r.selectedVendor },
+    ],
+    amount: { label: 'Estimate', get: (r) => money(r.est) },
+    exportRow: (r) => ({ Item: r.item, Quantity: r.qty, 'Unit cost': r.unitCost, Estimate: r.est, Status: r.status, Vendor: r.selectedVendor ?? '' }),
+  });
+  const { filtered: assignView, bar: assignBar } = useAdvancedFilter(assignments, {
+    id: 'inventory-assignments', placeholder: 'Search person or item…',
+    search: (a) => `${a.person} ${a.items.join(' ')}`,
+    date: (a) => a.due, dateLabel: 'Due',
+    fields: [
+      { key: 'status', label: 'Status', get: (a) => a.status },
+      { key: 'person', label: 'Person', get: (a) => a.person },
+    ],
+    exportRow: (a) => ({ Person: a.person, Due: a.due, Items: a.items.join('; '), Status: a.status }),
+  });
+  const { filtered: maintView, bar: maintBar } = useAdvancedFilter(maintenance, {
+    id: 'inventory-maintenance', placeholder: 'Search asset, provider or work order…',
+    search: (m) => `${m.asset} ${m.provider} ${m.detail} ${m.wo}`,
+    date: (m) => m.date,
+    fields: [
+      { key: 'type', label: 'Type', get: (m) => m.type },
+      { key: 'provider', label: 'Provider', get: (m) => m.provider },
+      { key: 'asset', label: 'Asset', get: (m) => m.asset },
+    ],
+    amount: { label: 'Cost', get: (m) => money(m.cost) },
+    exportRow: (m) => ({ Date: m.date, Asset: m.asset, Type: m.type, Detail: m.detail, Cost: m.cost, Provider: m.provider, 'Days down': m.daysDown, 'Work order': m.wo }),
+  });
   const latestTake = inventoryGet.latestStockTake();
 
   // ── Modals ──
@@ -117,8 +176,8 @@ export function InventoryHub() {
       {activeTab === 'assets' && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2 items-center justify-between">
-            <input type="text" value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} placeholder="Search asset, tag or custodian…" className="flex-1 min-w-[200px] text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex-1 min-w-[260px] [&>div]:mb-0">{assetBar}</div>
+            <div className="flex gap-2 flex-wrap self-start">
               <button onClick={() => setShowAddAsset(true)} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90">+ Add New Asset</button>
               <button onClick={() => exportAssets('csv')} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-50">Export CSV</button>
               <button onClick={() => exportAssets('pdf')} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-50">Export PDF</button>
@@ -148,7 +207,7 @@ export function InventoryHub() {
                     </td>
                   </tr>
                 ))}
-                {visibleAssets.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-400 italic">No assets match your search.</td></tr>}
+                {visibleAssets.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-400 italic">No assets match these filters.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -164,11 +223,12 @@ export function InventoryHub() {
               <div className="space-y-1">{inventoryGet.lowStock().map((s) => <p key={s.id} className="text-xs text-red-600">• {s.name}: {s.qty} {s.unit} (threshold: {s.threshold})</p>)}</div>
             </div>
           )}
+          {stockBar}
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm">
               <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Item</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Quantity</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Threshold</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Status</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider text-right">Adjust</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {stock.map((s) => (
+                {stockView.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-bold text-slate-900">{s.name}</td>
                     <td className="px-4 py-2.5 text-slate-600 text-xs">{s.qty} {s.unit}</td>
@@ -200,7 +260,8 @@ export function InventoryHub() {
           <div className="flex justify-end">
             <button onClick={() => setShowReorder(true)} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90">+ Draft New Reorder</button>
           </div>
-          {reorders.map((r) => (
+          {reorderBar}
+          {reorderView.map((r) => (
             <ReorderCard key={r.id} r={r} isED={isED} onRoute={() => { routeReorderToED(r.id); }} onDecide={(d) => decideReorder(r.id, d)} onVendor={(v) => { selectReorderVendor(r.id, v.name); showToast({ title: 'Vendor Selected', message: `${v.name} selected for ${r.item}.`, type: 'success' }); }} onRevise={() => requestReorderRevisions(r.id)} onAdvance={(s) => decideReorder(r.id, s)} />
           ))}
         </div>
@@ -209,7 +270,8 @@ export function InventoryHub() {
       {/* ── ASSIGNMENT & HANDOVER ── */}
       {activeTab === 'assignment' && (
         <div className="space-y-4">
-          {assignments.map((as) => (
+          {assignBar}
+          {assignView.map((as) => (
             <div key={as.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
               <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
                 <div>
@@ -244,8 +306,9 @@ export function InventoryHub() {
               <h3 className="text-base font-bold text-slate-900">Maintenance & Service Records</h3>
               <button onClick={() => setShowMaintAsset(assets[0]?.id ?? null)} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90">+ Add Service Record</button>
             </div>
+            {maintBar}
             <div className="space-y-3">
-              {maintenance.map((m) => (
+              {maintView.map((m) => (
                 <div key={m.id} className="flex items-start justify-between gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100">
                   <div>
                     <p className="text-sm font-bold text-slate-900">{m.asset} — {m.type} — {m.date}</p>

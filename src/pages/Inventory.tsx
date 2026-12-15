@@ -13,12 +13,24 @@ import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { useLiveData } from '@/lib/useLiveData';
 import { inventoryGet } from '@/services/inventoryService';
 import { PageHero } from '@/components/ui/PageHero';
+import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 
 function InventoryReadOnly() {
   useLiveData();
   // Live, read-only view of the same store the hub writes to
   const READ_ONLY_ASSETS = inventoryGet.assets();
   const LOW_STOCK = inventoryGet.lowStock();
+  const { filtered: assetView, bar } = useAdvancedFilter(READ_ONLY_ASSETS, {
+    id: 'inventory-readonly', placeholder: 'Search asset, tag or custodian…',
+    search: (a) => `${a.name} ${a.tag} ${a.custodian} ${a.category}`,
+    date: (a) => a.acquired, dateLabel: 'Acquired',
+    fields: [
+      { key: 'category', label: 'Category', get: (a) => a.category },
+      { key: 'condition', label: 'Condition', get: (a) => a.condition },
+      { key: 'custodian', label: 'Custodian', get: (a) => a.custodian },
+    ],
+    exportRow: (a) => ({ Asset: a.name, Tag: a.tag, Category: a.category, Custodian: a.custodian, Condition: a.condition }),
+  });
   return (
     <div className="space-y-6">
       <div className="bg-aims-orange/10 border border-aims-orange/30 rounded-xl p-4">
@@ -31,6 +43,7 @@ function InventoryReadOnly() {
         </div>
       </div>
 
+      {bar}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
         <table className="w-full text-left text-sm">
           <thead><tr className="bg-slate-50 border-b border-slate-200">
@@ -42,7 +55,7 @@ function InventoryReadOnly() {
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {READ_ONLY_ASSETS.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-400 italic">No assets registered yet.</td></tr>}
-            {READ_ONLY_ASSETS.map((a) => (
+            {assetView.map((a) => (
               <tr key={a.id} className="hover:bg-slate-50">
                 <td className="px-4 py-2.5 font-bold text-slate-900">{a.name}</td>
                 <td className="px-4 py-2.5 text-slate-500 text-xs font-mono">{a.tag}</td>
