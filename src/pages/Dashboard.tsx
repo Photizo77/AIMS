@@ -15,7 +15,6 @@ import { CHIP, ACCENT, type ColorKey } from '@/lib/uiTheme';
 import { displayTitle } from '@/config/roles';
 import { ExecutiveBrief } from '@/components/ai/ExecutiveBrief';
 import { useNotifications } from '@/context/NotificationContext';
-import { PayslipReviewPanel } from '@/components/admin/PayslipReviewPanel';
 import { GrantReviewQueue } from '@/components/grants/GrantReviewQueue';
 import { FinanceEditApprovals } from '@/components/finance/FinanceEditApprovals';
 import { openGrantsAssistant } from '@/components/grants/GrantsAssistant';
@@ -437,6 +436,7 @@ function EDDashboard() {
   const navigate = useNavigate();
   const [edCur] = useDisplayCurrency();
   const [expandedApproval, setExpandedApproval] = useState<string | null>(null);
+  const [inboxTab, setInboxTab] = useState<'grants' | 'requisitions' | 'finance' | 'flags' | null>(null);
 
   // Live requisition queue — decisions below really update the store.
   useLiveData(); // every value below re-renders on any AIMS write
@@ -459,15 +459,12 @@ function EDDashboard() {
   const attPresentCount = edAttRows.filter((a) => a.status === 'present' || a.status === 'remote').length;
   const attLateCount = edHistoryToday.filter((h) => h.status === 'late').length;
   const attLeaveCount = edAttRows.filter((a) => a.status === 'leave').length;
-  const attAbsentCount = edAttRows.filter((a) => a.status === 'absent').length;
   const edFinIncome = financeService.totalIncome();
   const edFinExpense = financeService.totalExpense();
   const edFinNet = edFinIncome - edFinExpense;
   const edCommitted = liveReqs.filter((r) => r.status === 'pushed' || r.status === 'approved').reduce((s, r) => s + (r.amount ?? 0), 0);
   const edGrantsOpen = grantService.getCurrentGrants().filter((g) => g.stage !== 'declined' && g.stage !== 'awarded');
   const edGrantsDue7 = edGrantsOpen.filter((g) => daysUntil(g.deadline) <= 7 && daysUntil(g.deadline) >= 0).length;
-  const edExecProjects = innovationService.getAllProjects().filter(isExecutingProject);
-  const edFlaggedProjects = edExecProjects.filter((p) => p.daysInStage > 14);
 
   const decide = (id: string, action: 'approved' | 'rejected', comment: string) => {
     mutateRequisitions((list) => {
@@ -482,13 +479,10 @@ function EDDashboard() {
     showToast({ title: action === 'approved' ? 'Requisition Approved' : 'Requisition Rejected', message: `${id} ${action} with your comment recorded.`, type: action === 'approved' ? 'success' : 'info' });
   };
 
-  const attendanceTodayAll = edAttRows.filter((a) => a.status !== 'absent'); // table shows actual check-ins only — absent staff stay counted in the chart above
 
   // ── Visual data ──
   const liveGrants = grantService.getCurrentGrants();
   const pipelineValue = sumGrants(liveGrants.filter((g) => g.stage !== 'awarded' && g.stage !== 'declined'), 'requested', edCur);
-  const queueByDept = Object.entries(edQueue.reduce<Record<string, number>>((acc, r) => { acc[r.dept] = (acc[r.dept] ?? 0) + 1; return acc; }, {}))
-    .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   const budgetUse = financeService.getBudgets().map((b) => ({ label: b.dept, value: b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0, display: `${b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0}%` }));
   const checkIns = attendanceGet.history().filter((h) => h.checkIn && /^\d{1,2}:\d{2}/.test(h.checkIn)).map((h) => ({ date: h.date, time: h.checkIn }));
 
@@ -505,15 +499,6 @@ function EDDashboard() {
     amount: { label: 'Amount (UGX)', get: (r) => r.amount },
     exportRow: (r) => ({ ID: r.id, Title: r.title, Department: r.dept, Requester: r.requester, Amount: r.amount, Status: r.status, 'Days waiting': r.daysInStatus }),
   });
-  const { filtered: attendanceToday, bar: attendanceBar } = useAdvancedFilter(attendanceTodayAll, {
-    id: 'ed-dashboard-attendance', placeholder: 'Search name or department…',
-    search: (a) => `${a.name} ${a.dept} ${a.location}`,
-    fields: [
-      { key: 'dept', label: 'Department', get: (a) => a.dept },
-      { key: 'status', label: 'Status', get: (a) => a.status },
-    ],
-    exportRow: (a) => ({ Employee: a.name, Department: a.dept, 'Check in': a.checkIn, Status: a.status, Location: a.location }),
-  });
 
   // Company feed — persisted, real posts
   const [feedPosts, setFeedPosts] = useState<FeedPost[]>(() => readFeedPosts());
@@ -529,72 +514,53 @@ function EDDashboard() {
     showToast({ title: 'Posted', message: 'Your update is now visible on the company feed.', type: 'success' });
   };
 
+  // ── One decisions inbox ──
+  const grantsWaiting = grantService.getCurrentGrants().filter((g) => g.stage === 'submitted' || g.stage === 'under_review').length;
+  const financeWaiting = financeService.getPendingEdits().filter((e) => e.status === 'pending').length;
+  const openFlags = flagService.getOpenFlags();
+  const inboxCounts = { grants: grantsWaiting, requisitions: edQueue.length, finance: financeWaiting, flags: openFlags.length };
+  const totalDecisions = grantsWaiting + edQueue.length + financeWaiting + openFlags.length;
+  const activeTab = inboxTab ?? (['requisitions', 'grants', 'finance', 'flags'] as const).find((k) => inboxCounts[k] > 0) ?? 'requisitions';
+  const decisionsByType = [
+    { label: 'Requisitions', value: edQueue.length },
+    { label: 'Grants', value: grantsWaiting },
+    { label: 'Finance edits', value: financeWaiting },
+    { label: 'CD flags', value: openFlags.length },
+  ].filter((d) => d.value > 0);
+  const PRIORITY: Record<string, { label: string; icon: string; cls: string }> = {
+    critical: { label: 'Critical', icon: 'error', cls: 'bg-red-50 text-red-700' },
+    high: { label: 'High', icon: 'priority_high', cls: 'bg-amber-50 text-amber-800' },
+    medium: { label: 'Medium', icon: 'info', cls: 'bg-slate-100 text-slate-600' },
+  };
+
   return (
     <div className="space-y-6">
-      <PageHero title="Executive Director Dashboard" subtitle="Operational execution & team leadership — sole approval authority" icon="dashboard" />
+      <PageHero title="Executive Director Dashboard" subtitle="Decide, lead the grants team and keep operations moving" icon="dashboard" />
       <KpiTiles tiles={[
-        { label: 'Awaiting your decision', value: edQueue.length, sub: `${edQueue.filter((r) => r.daysInStatus >= 5).length} overdue`, icon: 'gavel', onClick: () => navigate('/approvals') },
+        { label: 'Decisions waiting', value: totalDecisions, sub: `${edQueue.filter((r) => r.daysInStatus >= 5).length} requisitions overdue`, icon: 'gavel', onClick: () => document.getElementById('ed-decisions')?.scrollIntoView({ behavior: 'smooth' }) },
         { label: 'Grant pipeline', value: formatMoney(pipelineValue, edCur), sub: `${edGrantsDue7} due in 7 days`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
         { label: 'Present today', value: `${attPresentCount}/${edRoster}`, sub: `${attLateCount} late · ${attLeaveCount} on leave`, icon: 'groups', onClick: () => navigate('/attendance') },
-        { label: 'CD flags', value: flagService.getOpenFlags().length, sub: 'priority interrupts', icon: 'flag', onClick: () => navigate('/approvals') },
+        { label: 'CD flags', value: openFlags.length, sub: openFlags.length ? 'waiting on you' : 'none open', icon: 'flag', onClick: () => { setInboxTab('flags'); document.getElementById('ed-decisions')?.scrollIntoView({ behavior: 'smooth' }); } },
       ]} />
 
-      <Section title="Grants — you lead the team" subtitle="Assign grants to writers or yourself; writers can also claim open ones. Drafts come straight to you.">
-        <GrantsLeadPanel showTiles={false} />
-      </Section>
+      <DashboardAiInsights scope="exec" title="Needs a look" onlyAttention />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <VisualCard title="Decision queue" subtitle="Requisitions waiting, by department">
-          <GreenDonut slices={queueByDept} centerLabel="waiting" empty="Nothing is waiting for your decision." />
-        </VisualCard>
-        <VisualCard title="Budget use by department" subtitle="Share of each budget spent so far" action={<GreenPill onClick={() => navigate('/finance')}>Finance</GreenPill>}>
-          <GreenBars data={budgetUse} empty="Budgets appear here once Finance records them." />
-        </VisualCard>
-        <VisualCard title="Check-in pattern" subtitle="When staff check in, by weekday and hour" action={<GreenPill onClick={() => navigate('/attendance')}>Attendance</GreenPill>}>
-          <CheckInHeatmap checkIns={checkIns} empty="The pattern builds up as staff check in." />
-        </VisualCard>
-      </div>
-
-      {/* AI insight strip — compact, immediately after the stats */}
-      <DashboardAiInsights scope="exec" title="AI Insights — Your Decision Queue" />
-
-
-      {/* CD Flags — priority interrupts */}
-      {flagService.getOpenFlags().length > 0 && (
-        <div className="bg-white rounded-xl border border-red-200 border-l-4 border-l-red-500 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-bold text-red-600 uppercase tracking-wider flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px]">flag</span>CD Flags — Priority Interrupts ({flagService.getOpenFlags().length})</p>
-            <button onClick={() => navigate('/approvals')} className="text-[11px] font-bold text-aims-navy hover:underline">Open Approvals Queue</button>
-          </div>
-          <div className="space-y-2">
-            {flagService.getOpenFlags().map((f) => (
-              <div key={f.id} className="flex items-start justify-between gap-3 p-3 bg-red-50/50 rounded-lg border border-red-100">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={cn('text-[9px] font-bold px-1.5 py-0.5 rounded uppercase', f.priority === 'critical' ? 'bg-red-500 text-white' : f.priority === 'high' ? 'bg-aims-orange text-white' : 'bg-slate-500 text-white')}>{f.priority === 'critical' ? '🚩 Critical' : f.priority === 'high' ? '🔶 High' : 'Medium'}</span>
-                    {f.infoRequested && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-aims-navy text-white uppercase">Info requested</span>}
-                    <span className="text-[10px] font-bold text-slate-500">{f.raisedBy}</span>
-                    <span className="text-[10px] text-slate-400">{new Date(f.raisedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                  </div>
-                  <p className="text-sm font-bold text-slate-900 mt-1">{f.recordLabel}</p>
-                  <p className="text-xs text-slate-600 italic">"{f.note}"</p>
-                </div>
-                <button onClick={() => flagService.resolveFlag(f.id, user?.name ?? 'ED')} className="px-3 py-1.5 bg-aims-navy text-white text-[10px] font-bold rounded-lg hover:bg-aims-navy/90 shrink-0">Resolve</button>
-              </div>
+      <div id="ed-decisions" className="bg-white rounded-2xl border border-slate-200 shadow-sm">
+        <div className="px-5 pt-5">
+          <h3 className="text-base font-bold text-slate-900">Your decisions</h3>
+          <p className="text-xs font-semibold text-slate-500 mt-0.5">Everything waiting on you, in one place</p>
+          <div className="flex gap-1 mt-4 border-b border-slate-200 overflow-x-auto" role="tablist">
+            {([['requisitions', 'Requisitions', 'receipt_long'], ['grants', 'Grants', 'volunteer_activism'], ['finance', 'Finance edits', 'account_balance'], ['flags', 'CD flags', 'flag']] as const).map(([k, label, icon]) => (
+              <button key={k} role="tab" aria-selected={activeTab === k} onClick={() => setInboxTab(k)} className={cn('flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold border-b-2 -mb-px whitespace-nowrap transition-colors', activeTab === k ? 'border-[#0F6B3E] text-[#0F6B3E]' : 'border-transparent text-slate-500 hover:text-slate-800')}>
+                <span className="material-symbols-outlined text-[18px]">{icon}</span>{label}
+                <span className={cn('text-[11px] font-bold rounded-full px-2 py-0.5', inboxCounts[k] > 0 ? 'bg-[#0F6B3E] text-white' : 'bg-slate-100 text-slate-500')}>{inboxCounts[k]}</span>
+              </button>
             ))}
           </div>
         </div>
-      )}
-
-      <Section title="Grant Approvals & Deadlines" subtitle="Grants awaiting your final decision — approve or request changes">
-        <GrantReviewQueue />
-      </Section>
-
-      <Section title="Finance Record Changes - Pending Approval" subtitle="Finance edits to income, expenditure and budgets - nothing applies until you approve">
-        <FinanceEditApprovals />
-      </Section>
-
-      <Section title="Your Pending Approvals" subtitle="Requisitions awaiting your decision — approve or reject straight from the live queue">
+        <div className="p-5">
+          {activeTab === 'requisitions' && (
+            <div>
         {queueBar}
         {edQueue.length === 0 && (
           <div className="p-8 text-center text-sm text-slate-400 italic bg-slate-50 rounded-xl border border-slate-100">No requisitions are currently awaiting your decision.</div>
@@ -623,95 +589,82 @@ function EDDashboard() {
             </div>
           ))}
         </div>
+            </div>
+          )}
+          {activeTab === 'grants' && <GrantReviewQueue />}
+          {activeTab === 'finance' && <FinanceEditApprovals />}
+          {activeTab === 'flags' && (
+            openFlags.length === 0 ? (
+              <p className="p-8 text-center text-sm font-semibold text-slate-400">No CD flags are open.</p>
+            ) : (
+              <ul className="space-y-2">
+                {openFlags.map((f) => {
+                  const pr = PRIORITY[f.priority] ?? PRIORITY.medium;
+                  return (
+                    <li key={f.id} className="flex items-start justify-between gap-3 p-3 rounded-xl border border-slate-200">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={cn('inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full', pr.cls)}><span className="material-symbols-outlined text-[14px]">{pr.icon}</span>{pr.label}</span>
+                          {f.infoRequested && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Info requested</span>}
+                          <span className="text-[11px] font-semibold text-slate-500">{f.raisedBy} · {new Date(f.raisedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <p className="text-sm font-bold text-slate-900 mt-1">{f.recordLabel}</p>
+                        <p className="text-xs text-slate-600">"{f.note}"</p>
+                      </div>
+                      <button onClick={() => flagService.resolveFlag(f.id, user?.name ?? 'ED')} className="px-3 py-1.5 bg-[#0F6B3E] text-white text-xs font-bold rounded-lg hover:bg-[#0B5A33] shrink-0">Resolve</button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          )}
+        </div>
+      </div>
+
+      <Section title="Grants — you lead the team" subtitle="Assign grants to writers or yourself; writers can also claim open ones. Drafts come straight to you.">
+        <GrantsLeadPanel showTiles={false} />
       </Section>
 
-      <Section title="Payslip Authorization" subtitle="Generate, review, and authorize payroll batches"><PayslipReviewPanel /></Section>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <VisualCard title="Decisions by type" subtitle="What is waiting on you">
+          <GreenDonut slices={decisionsByType} centerLabel="waiting" empty="Nothing is waiting for your decision." />
+        </VisualCard>
+        <VisualCard title="Budget use by department" subtitle="Share of each budget spent so far" action={<GreenPill onClick={() => navigate('/finance')}>Finance</GreenPill>}>
+          <GreenBars data={budgetUse} empty="Budgets appear here once Finance records them." />
+        </VisualCard>
+        <VisualCard title="Check-in pattern" subtitle="When staff check in, by weekday and hour" action={<GreenPill onClick={() => navigate('/attendance')}>Attendance</GreenPill>}>
+          <CheckInHeatmap checkIns={checkIns} empty="The pattern builds up as staff check in." />
+        </VisualCard>
+      </div>
+
       <Section title="Cash flow" subtitle="Income and spending recorded by Finance (USD)">
         <GreenBars data={[{ label: 'Income', value: edFinIncome, display: usd(edFinIncome) }, { label: 'Expenditure', value: edFinExpense, display: usd(edFinExpense) }]} empty="Cash flow appears once Finance records income and spending." height={140} />
         <div className="mt-5 pt-4 border-t border-slate-100 flex justify-between items-center"><div><span className="text-sm font-semibold text-slate-600">Net Surplus</span><p className="text-[10px] text-slate-400">{edCommitted > 0 ? `Committed requisitions in flight: UGX ${(edCommitted / 1000000).toFixed(0)}M` : 'No requisitions committed yet'}</p></div><span className={cn('text-xl font-extrabold', edFinNet >= 0 ? 'text-aims-green' : 'text-red-500')}>{edFinIncome === 0 && edFinExpense === 0 ? '—' : usd(edFinNet)}</span></div>
       </Section>
 
-      <Section title="Attendance Oversight" subtitle="Real-time presence — live from the attendance register">
-        <div className="mb-4"><GreenDonut slices={[{ label: 'Present', value: attPresentCount }, { label: 'Late', value: attLateCount }, { label: 'On leave', value: attLeaveCount }, { label: 'Absent', value: attAbsentCount }]} centerLabel="staff today" empty="No attendance recorded today yet." /></div>
-        {attendanceBar}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm"><thead><tr className="border-b border-slate-200"><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Employee</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Department</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Check In</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Check Out</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Status</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Location</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {attendanceToday.map((emp, i) => (
-                <tr key={i} className="hover:bg-slate-50 transition-colors"><td className="py-2.5 font-bold text-slate-900">{emp.name}</td><td className="py-2.5 text-slate-600">{emp.dept}</td><td className="py-2.5 text-slate-600 font-mono text-xs">{emp.checkIn}</td><td className="py-2.5 text-slate-600 font-mono text-xs">{emp.checkOut}</td><td className="py-2.5"><span className={cn('inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide', emp.status === 'present' ? 'bg-aims-green/15 text-aims-green' : emp.status === 'late' ? 'bg-aims-orange/15 text-aims-orange' : emp.status === 'leave' ? 'bg-aims-mint/30 text-aims-navy' : emp.status === 'remote' ? 'bg-aims-navy/10 text-aims-navy' : 'bg-red-50 text-red-500')}>{emp.status}</span></td><td className="py-2.5 text-slate-500 text-xs">{emp.location}</td></tr>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm min-w-0">
+          <ExecutiveBrief />
+        </div>
+        <VisualCard title="Company feed" subtitle="Post an update for every department" action={<GreenPill onClick={() => navigate('/feed')}>Open feed</GreenPill>}>
+          <div className="flex gap-2 mb-3">
+            <input type="text" placeholder="Share an update with all departments" value={feedDraft} onChange={(e) => setFeedDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') postFeed(); }} className="flex-1 min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F6B3E]/30" aria-label="Update" />
+            <button onClick={postFeed} className="px-4 py-2 bg-[#0F6B3E] text-white text-xs font-bold rounded-lg hover:bg-[#0B5A33]">Post</button>
+          </div>
+          {feedPosts.length === 0 ? (
+            <p className="text-xs font-semibold text-slate-400 py-4 text-center">No posts yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {feedPosts.slice(0, 3).map((post) => (
+                <li key={post.id} className="py-2.5">
+                  <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold text-slate-900">{post.author}</p><p className="text-[11px] font-semibold text-slate-400">{new Date(post.time).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>
+                  <p className="text-sm text-slate-600 line-clamp-2">{post.content}</p>
+                </li>
               ))}
-              {attendanceToday.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-sm text-slate-400 italic">No attendance records today — check-ins appear here live as staff check in.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </Section>
-
-      <Section title="HR & People Management" subtitle="Full workforce administration — the same module available to Company Administration">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          {[
-            { tab: 'directory', label: 'People Directory', icon: 'people' },
-            { tab: 'payslips', label: 'Payslips', icon: 'payments' },
-            { tab: 'leave', label: 'Leave', icon: 'event_available' },
-            { tab: 'contracts', label: 'Contracts', icon: 'description' },
-            { tab: 'appraisals', label: 'Appraisals', icon: 'assessment' },
-            { tab: 'offboarding', label: 'Offboarding', icon: 'person_remove' },
-          ].map((item) => (
-            <button key={item.tab} onClick={() => navigate('/hr', { state: { tab: item.tab } })} className="p-4 bg-aims-navy/5 hover:bg-aims-navy/10 rounded-xl border border-aims-navy/20 transition-colors text-left group">
-              <span className="material-symbols-outlined text-aims-navy text-[22px] group-hover:scale-110 transition-transform">{item.icon}</span>
-              <p className="text-xs font-bold text-slate-900 mt-2">{item.label}</p>
-              <p className="text-[10px] text-aims-navy font-bold mt-0.5 group-hover:underline">Open module</p>
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center flex-wrap gap-2">
-          <p className="text-xs text-slate-500">Workforce administration, contracts, leave, appraisals &amp; offboarding — same access as Company Administration.</p>
-          <button onClick={() => navigate('/hr')} className="text-xs font-bold text-aims-navy hover:underline flex items-center gap-1 shrink-0">
-            Open full HR module <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-          </button>
-        </div>
-      </Section>
-
-      <Section title="Innovation Pipeline Flags" subtitle="Projects needing attention — stalled in stage or flagged — live from aims_projects">
-        <div className="space-y-3">
-          {edFlaggedProjects.length === 0 && (
-            <div className="p-8 text-center text-sm text-slate-400 italic bg-slate-50 rounded-xl border border-slate-100">No flagged or stalled innovation projects right now — they appear here automatically once projects stall or are flagged.</div>
+            </ul>
           )}
-          {edFlaggedProjects.map((p) => (
-            <div key={p.id} className="rounded-lg border p-4 bg-red-50/50 border-red-200">
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <p className="text-sm font-bold text-slate-900">{p.title}</p>
-                  <p className="text-xs text-slate-500">{p.stage} • Lead: {p.leadName} • <span className="font-bold text-red-500">{p.daysInStage}d in stage</span></p>
-                </div>
-                <button onClick={() => navigate(`/innovations/${p.id}`)} className="text-xs font-bold text-aims-navy hover:underline flex items-center gap-1 flex-shrink-0"><span className="material-symbols-outlined text-[14px]">open_in_new</span>Open</button>
-              </div>
-              <div className="flex items-center gap-1.5 mt-2"><span className="material-symbols-outlined text-red-500 text-[14px]">warning</span><span className="text-xs font-bold text-red-500">Stalled: No activity for {p.daysInStage} days — may need intervention</span></div>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Documents & Shared Library" subtitle="Access organizational documents, policies, and shared resources">
-        <SharedLibraryWidget />
-        <div className="mt-4 pt-4 border-t border-slate-100">
-          <button onClick={() => navigate('/documents')} className="w-full py-2.5 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90 transition-colors flex items-center justify-center gap-1.5">
-            <span className="material-symbols-outlined text-[16px]">folder_open</span>Open Full Documents Hub
-          </button>
-        </div>
-      </Section>
-
-      <Section title="Ask the AI" subtitle="Natural-language questions over live grants, finance, HR and innovation data">
-        <ExecutiveBrief />
-      </Section>
-
-      <Section title="Company Feed" subtitle="Post institutional updates across departments">
-        <div className="space-y-3">
-          <div className="flex gap-2 mb-2"><input type="text" placeholder="Share an update with all departments…" value={feedDraft} onChange={(e) => setFeedDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') postFeed(); }} className="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30" /><button onClick={postFeed} className="px-4 py-2 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90 transition-colors">Post</button></div>
-          {feedPosts.map((post) => (
-            <div key={post.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100"><div className="flex items-center justify-between mb-1"><p className="text-sm font-bold text-slate-900">{post.author}</p><p className="text-[10px] text-slate-400">{new Date(post.time).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div><p className="text-sm text-slate-600">{post.content}</p></div>
-          ))}
-        </div>
-      </Section>
+        </VisualCard>
+      </div>
     </div>
   );
 }
