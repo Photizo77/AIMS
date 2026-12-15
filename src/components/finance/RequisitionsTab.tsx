@@ -4,13 +4,7 @@ import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { useNotifications } from '@/context/NotificationContext';
 import type { Requisition, ApprovalStatus } from '@/types';
 
-const MOCK_REQUISITIONS: Requisition[] = [
-  { id: 'req-1', title: 'Office Laptops (x5)', description: 'New laptops for the research team', amount: 12500000, category: 'Equipment', department: 'Research', requestedBy: 'user-innov-001', status: 'approved', priority: 'high', createdAt: '2026-07-20', updatedAt: '2026-07-22', approvedBy: 'user-ed-001', approvedAt: '2026-07-22' },
-  { id: 'req-2', title: 'Conference Travel Budget', description: 'Travel expenses for the Kampala innovation summit', amount: 4500000, category: 'Travel', department: 'Innovation', requestedBy: 'user-innov-001', status: 'pending', priority: 'medium', createdAt: '2026-08-01', updatedAt: '2026-08-01' },
-  { id: 'req-3', title: 'Office Supplies Restock', description: 'Paper, toner, and stationery for Q3', amount: 850000, category: 'Operations', department: 'Administration', requestedBy: 'user-admin-001', status: 'pending', priority: 'low', createdAt: '2026-08-03', updatedAt: '2026-08-03' },
-  { id: 'req-4', title: 'Software Licenses Renewal', description: 'Annual renewal for design and dev tools', amount: 3200000, category: 'Operations', department: 'IT', requestedBy: 'user-sysadmin-001', status: 'draft', priority: 'medium', createdAt: '2026-08-04', updatedAt: '2026-08-04' },
-  { id: 'req-5', title: 'Team Building Event', description: 'Quarterly team building activity in Gulu', amount: 2500000, category: 'Operations', department: 'Administration', requestedBy: 'user-admin-001', status: 'rejected', priority: 'low', createdAt: '2026-07-15', updatedAt: '2026-07-18' },
-];
+const MOCK_REQUISITIONS: Requisition[] = [];
 
 const STATUS_STYLES: Record<ApprovalStatus, string> = {
   draft: 'bg-gray-100 text-gray-600',

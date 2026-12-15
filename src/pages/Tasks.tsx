@@ -20,7 +20,6 @@ import { AIPanel } from '@/components/ai/AIPanel';
 import { KanbanCard, KanbanColumnBody, KanbanColumnHeader } from '@/components/ui/KanbanBoard';
 import { PageHero } from '@/components/ui/PageHero';
 import { DashboardAiInsights } from '@/components/dashboard/DashboardAiInsights';
-import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { ProposalModal } from '@/components/innovations/ProposalModal';
 import { ACTIVE_STAFF } from '@/data/roster';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
@@ -171,7 +170,18 @@ export function Tasks() {
 
   return (
     <div className="space-y-6">
-      {/* Stat tiles lead the page (no hero banner) */}
+      <PageHero
+        title="Innovations &amp; Tasks"
+        subtitle={scope === 'mine' ? 'Your innovation projects, proposals and tasks' : 'Organization-wide innovation pipeline oversight'}
+        icon="lightbulb"
+        actions={
+          <button onClick={openNewProposal} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold bg-white text-aims-navy hover:bg-aims-mint transition-colors">
+            <span className="material-symbols-outlined text-[15px]">add_circle</span>New Innovation
+          </button>
+        }
+      />
+
+      {/* Stat tiles follow the hero card */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {statTiles.map((t) => (
           <button key={t.label} onClick={t.onClick} className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-navy p-4 shadow-sm hover:shadow-md transition-shadow">
@@ -185,18 +195,6 @@ export function Tasks() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="innovations" title="AI Insights — Pipeline & Readiness" />
 
-      <PageHero
-        title="Innovations &amp; Tasks"
-        subtitle={scope === 'mine' ? 'Your innovation projects, proposals and tasks' : 'Organization-wide innovation pipeline oversight'}
-        icon="lightbulb"
-        actions={
-          <button onClick={openNewProposal} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold bg-white text-aims-navy hover:bg-aims-mint transition-colors">
-            <span className="material-symbols-outlined text-[15px]">add_circle</span>New Innovation
-          </button>
-        }
-      />
-
-      <FormsShortcut module="innovations" title="Innovation Forms — Project Proposal · Feasibility Study" />
 
       {/* Proposal workspace — drafts, review queue, decisions */}
       {(visibleProposals.length > 0 || highlightReview || canSeeAll) && (

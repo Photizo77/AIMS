@@ -13,7 +13,6 @@ import { GrantsPipelineBoard } from '@/components/grants/GrantsPipelineBoard';
 import { KanbanCard, KanbanColumnBody, KanbanColumnHeader } from '@/components/ui/KanbanBoard';
 import { DashboardAiInsights } from '@/components/dashboard/DashboardAiInsights';
 import { PageHero } from '@/components/ui/PageHero';
-import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { AIPanel } from '@/components/ai/AIPanel';
 import { grantPipelineInsights } from '@/lib/aiEngine';
 import { useLiveData } from '@/lib/useLiveData';
@@ -129,7 +128,6 @@ export function Grants() {
             </button>
           }
         />
-        <FormsShortcut module="grants" title="Grant Forms — Proposal Cover Sheet · Budget · Milestone Checklist · Closeout Report" />
         <AIPanel compact title="AI Insights — Your Grants" insights={grantPipelineInsights()} />
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <GrantsPipelineBoard />

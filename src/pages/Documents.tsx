@@ -21,6 +21,7 @@ import { openFlagForED } from '@/components/grants/FlagForEDModal';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { PageHero } from '@/components/ui/PageHero';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
+import { DocumentFormsPanel } from '@/components/documents/DocumentFormsPanel';
 
 type AccessLevel = 'full' | 'view' | 'flag' | 'none';
 
@@ -104,6 +105,7 @@ export function Documents() {
   const [previewDoc, setPreviewDoc] = useState<DocRecord | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
+  const [showForms, setShowForms] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'forms');
   const fileInputRef = useRef<HTMLInputElement>(null);
   useLiveData();
 
@@ -135,6 +137,7 @@ export function Documents() {
   });
 
   const goCategory = (key: DocCategory) => {
+    setShowForms(false);
     setActiveCategory(key);
     setSelectedIds(new Set());
     setVersionDocId(null);
@@ -332,7 +335,7 @@ export function Documents() {
         <div className="flex overflow-x-auto border-b border-slate-200">
           {accessibleCategories.map((cat) => {
             const access = getCategoryAccess(userRole, cat.key);
-            const isActive = activeCategory === cat.key;
+            const isActive = !showForms && activeCategory === cat.key;
             const isShared = cat.key === 'shared_reference';
             return (
               <button
@@ -347,8 +350,17 @@ export function Documents() {
               </button>
             );
           })}
+          <button
+            onClick={() => setShowForms(true)}
+            className={cn('flex items-center gap-2 px-4 py-3 text-xs font-bold whitespace-nowrap border-b-2 transition-colors', showForms ? 'border-aims-green text-aims-green bg-aims-green/5' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50')}
+          >
+            <span className="material-symbols-outlined text-[16px]">description</span>
+            Forms
+            <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-aims-green text-white uppercase">All Roles</span>
+          </button>
         </div>
 
+        {showForms ? <DocumentFormsPanel /> : (<>
         {/* Category header */}
         <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
           <div>
@@ -500,7 +512,8 @@ export function Documents() {
             </div>
           );
         })()}
-      </div>
+              </>)}
+</div>
 
       {/* Preview modal */}
       {previewDoc && (

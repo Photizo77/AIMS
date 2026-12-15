@@ -4,6 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { useNotifications } from '@/context/NotificationContext';
+import { functionHeaders } from '@/lib/api';
+import { executiveBrief, answerQuery } from '@/lib/aiEngine';
+import { grantService } from '@/services/grantService';
+import { innovationService } from '@/services/innovationService';
+import { listDocs } from '@/services/docService';
+import { requisitions as liveRequisitions } from '@/services/requisitionService';
 
 type ModelId = 'claude' | 'kimi3' | 'qwen';
 type ModeId = 'grant_writing' | 'general' | 'research';
@@ -50,15 +56,18 @@ interface Conversation {
   mode: ModeId;
 }
 
-const MOCK_CONTEXT_ITEMS = [
-  { type: 'grant' as ContextType, id: 'g1', name: 'Community Land Rights Documentation', module: 'Grants', description: 'USAID proposal • 450M UGX' },
-  { type: 'grant' as ContextType, id: 'g2', name: 'Climate-Smart Farming Initiative', module: 'Grants', description: 'EU Delegation • 820M UGX' },
-  { type: 'document' as ContextType, id: 'd1', name: 'Leave Request Form', module: 'Documents', description: 'Shared Reference Library' },
-  { type: 'document' as ContextType, id: 'd2', name: 'Q2 Board Meeting Minutes', module: 'Documents', description: 'Governance' },
-  { type: 'requisition' as ContextType, id: 'req-041', name: 'Q3 Field Equipment Procurement', module: 'Approvals', description: '12.4M UGX • Pending' },
-  { type: 'research' as ContextType, id: 'r1', name: 'Solar Grain Dryer Feasibility', module: 'Research', description: 'Innovation pipeline' },
-  { type: 'innovation' as ContextType, id: 'inv-001', name: 'Solar-Powered Grain Dryer', module: 'Innovations', description: 'Prototype stage' },
-];
+interface ContextItem { type: ContextType; id: string; name: string; module: string; description: string }
+
+/** Real AIMS records the user can attach as context — nothing invented. */
+function contextItems(): ContextItem[] {
+  const ugx = (n: number) => `UGX ${(n / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })}M`;
+  return [
+    ...grantService.getCurrentGrants().slice(0, 15).map((g) => ({ type: 'grant' as ContextType, id: g.id, name: g.title, module: 'Grants', description: `${g.funder} · ${g.stage} · due ${g.deadline}` })),
+    ...listDocs().slice(0, 10).map((d) => ({ type: 'document' as ContextType, id: d.id, name: d.title, module: 'Documents', description: `${d.fileType} · ${d.uploadedBy}` })),
+    ...liveRequisitions.slice(0, 10).map((r) => ({ type: 'requisition' as ContextType, id: r.id, name: r.title, module: 'Approvals', description: `${ugx(r.amount)} · ${r.status}` })),
+    ...innovationService.getAllProjects().slice(0, 10).map((p) => ({ type: 'innovation' as ContextType, id: p.id, name: p.title, module: 'Innovations', description: `${p.stage} · ${p.progressPercent}%` })),
+  ];
+}
 
 function formatTime(iso: string): string {
   const d = new Date(iso);
@@ -207,7 +216,7 @@ export function AIAssistant() {
     showToast({ title: 'URL attached', message: urlInput.trim(), type: 'success' });
   };
 
-  const handleContextAttach = (item: typeof MOCK_CONTEXT_ITEMS[0]) => {
+  const handleContextAttach = (item: ContextItem) => {
     const attachment: Attachment = {
       type: 'context',
       name: item.name,
@@ -268,23 +277,31 @@ export function AIAssistant() {
     setAttachments([]);
     setIsTyping(true);
 
-    // Mock AI response
-    setTimeout(() => {
-      const aiMsg: Message = {
-        id: `m-${Date.now() + 1}`,
-        role: 'assistant',
-        content: generateMockResponse(inputText.trim(), selectedModel, selectedMode, userMsg.attachments ?? []),
-        timestamp: new Date().toISOString(),
-      };
+    // Ask the AI service, with the conversation so far, so replies follow the thread.
+    const history = (conversations.find((c) => c.id === sendTargetId)?.messages ?? []).slice(-12);
+    const withAttachments = (m: Message) =>
+      m.attachments && m.attachments.length > 0
+        ? `${m.content}\n\n[Attached: ${m.attachments.map((x) => `${x.name}${x.content && x.content !== x.name ? ` — ${x.content.slice(0, 1500)}` : ''}`).join('; ')}]`
+        : m.content;
+    const payload = [...history, userMsg].map((m) => ({ role: m.role, content: withAttachments(m) }));
+    const finish = (content: string) => {
+      const aiMsg: Message = { id: `m-${Date.now() + 1}`, role: 'assistant', content, timestamp: new Date().toISOString() };
       setConversations((prev) =>
-        prev.map((c) =>
-          c.id === sendTargetId
-            ? { ...c, messages: [...c.messages, aiMsg], updatedAt: new Date().toISOString() }
-            : c
-        )
+        prev.map((c) => (c.id === sendTargetId ? { ...c, messages: [...c.messages, aiMsg], updatedAt: new Date().toISOString() } : c))
       );
       setIsTyping(false);
-    }, 1500);
+    };
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: functionHeaders(),
+      body: JSON.stringify({ model: 'deepseek-chat', messages: payload, systemPrompt: buildSystemPrompt(selectedMode, user?.name ?? '', user?.role ?? '') }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error(data.error || `HTTP ${res.status}`);
+        finish(data.reply.trim());
+      })
+      .catch(() => finish(offlineReply(userMsg.content)));
   };
 
   const togglePin = (id: string) => {
@@ -667,7 +684,7 @@ export function AIAssistant() {
                   Attach context from any module
                 </p>
               </div>
-              {MOCK_CONTEXT_ITEMS.map((item) => (
+              {contextItems().map((item) => (
                 <button
                   key={item.id}
                   onClick={() => handleContextAttach(item)}
@@ -862,62 +879,28 @@ function ConversationItem({
   );
 }
 
-// ── Enhanced mock AI response generator with mode awareness ──
-function generateMockResponse(userInput: string, model: ModelId, mode: ModeId, attachments: Attachment[]): string {
-  const q = userInput.toLowerCase();
-  const modelLabel = MODELS.find((m) => m.id === model)?.name ?? 'AI';
-  const modeLabel = MODES.find((m) => m.id === mode)?.name ?? 'General';
-  const hasContext = attachments.some((a) => a.type === 'context');
-  const hasFiles = attachments.some((a) => a.type === 'file');
-  const hasUrls = attachments.some((a) => a.type === 'url');
+// ── How the assistant talks ──
+const MODE_GUIDANCE: Record<ModeId, string> = {
+  grant_writing: 'Right now you are helping with grant writing: funder-aligned, clear, persuasive institutional prose. When drafting, write the actual text, not a description of it.',
+  general: 'Right now you are a general work assistant: planning, writing, summarising, thinking problems through.',
+  research: 'Right now you are a research assistant: careful analysis, say how sure you are, and point to sources the user can check. Never invent citations.',
+};
 
-  const modePrefix = mode === 'grant_writing'
-    ? `[${modeLabel} mode: Formal institutional tone, funder-aligned language]`
-    : mode === 'research'
-    ? `[${modeLabel} mode: Academic tone, evidence-based, citations preferred]`
-    : `[${modeLabel} mode]`;
+function buildSystemPrompt(mode: ModeId, userName: string, role: string): string {
+  const brief = executiveBrief().lines.slice(0, 6).map((l) => `- ${l}`).join('\n');
+  const firstName = userName.split(' ')[0] || 'there';
+  return [
+    `You are the AIMS assistant for ARDHI, a Ugandan organisation working on land rights, research, advocacy and innovation. You are talking with ${firstName} (role: ${role.replace(/_/g, ' ').toLowerCase()}).`,
+    'Talk like a thoughtful colleague, not a system: warm, plain and direct. Answer the question first, in natural sentences. Use short paragraphs; only use bullet points or headings when the content is genuinely a list or a document. No canned openers ("Great question", "Certainly!"), no sign-offs, no restating the question, no emoji.',
+    'Match the length to the question: a quick question gets a couple of sentences, a drafting request gets the full draft. If the request is ambiguous, ask one short clarifying question instead of guessing.',
+    'Only state ARDHI figures that appear in the snapshot below or in what the user attached. If you do not know something about ARDHI, say so plainly and suggest where in AIMS to look. Amounts are in Ugandan shillings (UGX) unless stated.',
+    MODE_GUIDANCE[mode],
+    brief ? `Current AIMS snapshot:\n${brief}` : 'There is no recorded AIMS data yet.',
+  ].join('\n\n');
+}
 
-  const contextAwareness = hasContext ? '• I have loaded the attached context to inform this response\n' : '';
-  const fileAwareness = hasFiles ? '• I have reviewed the uploaded files\n' : '';
-  const urlAwareness = hasUrls ? '• I have analyzed the provided URLs\n' : '';
-  const awarenessBlock = contextAwareness + fileAwareness + urlAwareness;
-
-  if (hasFiles && (q.includes('review') || q.includes('analyze') || q.includes('summarize'))) {
-    const fileCount = attachments.filter((a) => a.type === 'file').length;
-    const fileWord = fileCount > 1 ? 'files' : 'file';
-    return `${modePrefix}\n\nI have analyzed the attached ${fileWord}. Here is my assessment:\n\n**Key Findings:**\n• Structure is well-organized with clear sections\n• Language is appropriate for institutional context\n• Some areas could benefit from a stronger evidence base\n\n**Recommendations:**\n1. Strengthen the problem statement with recent data\n2. Add more specific outcome indicators\n3. Ensure the budget narrative aligns with activities\n\n**Next Steps:**\nWant me to draft specific sections or provide more detailed feedback on any part?`;
-  }
-
-  if (hasUrls && (q.includes('summarize') || q.includes('extract') || q.includes('what'))) {
-    const urlCount = attachments.filter((a) => a.type === 'url').length;
-    const urlWord = urlCount > 1 ? 'URLs' : 'URL';
-    return `${modePrefix}\n\nI have reviewed the ${urlWord} you attached. Here is a summary:\n\n**Main Points:**\n• The content covers key strategic priorities\n• Relevant to your current work in grants\n• Contains actionable insights\n\n**Relevance to Your Work:**\nThis aligns well with typical funder expectations. The language and structure could serve as a reference for your proposals.\n\n**Recommendation:**\nConsider incorporating similar framing in your theory of change section.\n\nShall I extract specific quotes or help you adapt this language?`;
-  }
-
-  if (hasContext && (q.includes('use') || q.includes('based on') || q.includes('with'))) {
-    return `${modePrefix}\n\nI have loaded the context you attached. Here is how it informs your request:\n\n**Context Analysis:**\n• The attached record provides relevant background\n• I can see the current status and key stakeholders\n• This helps me tailor my response appropriately\n\n**Response:**\nBased on the context provided, here is my recommendation:\n\n1. **Approach:** Align with the existing framework\n2. **Language:** Match the institutional tone\n3. **Stakeholders:** Consider the mentioned parties\n\n**Next Steps:**\nWould you like me to draft a specific section, or shall I help you refine an existing part?`;
-  }
-
-  if (q.includes('theory of change') || q.includes('toc')) {
-    return `${modePrefix}\n\n**Theory of Change Draft** (${modelLabel})\n\n**Long-term Impact:** [Define the ultimate change you seek]\n\n**Outcomes (3–5 year):**\n1. Outcome 1: [Direct result of your activities]\n2. Outcome 2: [Secondary effect]\n3. Outcome 3: [Systemic shift]\n\n**Outputs:**\n- Output 1.1: [Tangible deliverable]\n- Output 1.2: [Tangible deliverable]\n\n**Activities:**\n- Activity 1: [What you will do]\n- Activity 2: [What you will do]\n\n**Key Assumptions:**\n- Assumption 1: [Critical external factor]\n- Assumption 2: [Critical external factor]\n\n**Risks:**\n- Risk 1 → Mitigation: [Action]\n\n**Context Awareness:**\n${awarenessBlock || '• No attachments provided\n'}\nWant me to expand any section or refine this against the funder strategic framework?`;
-  }
-
-  if (q.includes('budget') || q.includes('cost') || q.includes('financial')) {
-    return `${modePrefix}\n\n**Budget Narrative Review** (${modelLabel})\n\n**Recommended Budget Structure:**\n\n| Category | % of Total | Notes |\n|---|---|---|\n| Personnel (staff + consultants) | 35–45% | Core team + technical expertise |\n| Program activities | 30–40% | Direct implementation |\n| M&E | 7–10% | Data collection, evaluation |\n| Equipment & supplies | 5–15% | Project-specific |\n| Indirect costs | 10–15% | Overhead (funder caps apply) |\n\n**Red flags to watch:**\n- Indirect costs exceeding funder ceiling (USAID: 10%, EU: 7%)\n- Unallocated contingency (budget should show explicit 5–10%)\n- Personnel above 50% for implementation grants\n\n**Context Awareness:**\n${awarenessBlock || '• No attachments provided\n'}\n**Next Steps:**\nShall I draft specific line items or help you justify a particular cost category?`;
-  }
-
-  if (q.includes('m&e') || q.includes('monitoring') || q.includes('indicator') || q.includes('evaluation')) {
-    return `${modePrefix}\n\n**M&E Framework Suggestion** (${modelLabel})\n\n**Results Chain:**\n- Impact → Outcomes → Outputs → Activities\n\n**Sample SMART Indicators:**\n\n| Level | Indicator | Baseline | Target | Frequency |\n|---|---|---|---|---|\n| Impact | % target population reporting improved outcomes | TBD | TBD | Annual |\n| Outcome 1 | # of beneficiaries demonstrating behavior change | 0 | TBD | Bi-annual |\n| Output 1.1 | # of training sessions delivered | 0 | TBD | Quarterly |\n| Output 1.2 | # of materials distributed | 0 | TBD | Monthly |\n\n**Data Sources:**\n- Household surveys (baseline + endline)\n- Routine monitoring (monthly)\n- Focus group discussions (quarterly)\n\n**Disaggregation:** Gender, age, location, disability status\n\nWant indicator reference sheets for any specific outcome?`;
-  }
-
-  if (q.includes('funder') || q.includes('priorities') || q.includes('eligibility') || q.includes('requirements')) {
-    return `${modePrefix}\n\n**Funder Research Brief** (${modelLabel})\n\n**Strategic Alignment:**\n- Primary portfolio area\n- Secondary thematic fit\n- Geographic priority\n\n**Recent Awards Pattern:**\n- Typical grant size: [range]\n- Duration: 2–5 years typical\n- Co-financing requirement: varies\n\n**Evaluation Criteria (typical):**\n1. Technical approach (35–45%)\n2. Organizational capacity (20–25%)\n3. Past performance (15–20%)\n4. Cost realism (15–20%)\n\n**Key Differentiators to Emphasize:**\n- Community-led approach\n- Proven track record in region\n- Scalable model\n\n**Risks to Mitigate:**\n- Political sensitivity of topic\n- Sustainability beyond project period\n\nNeed the full funder strategy document cross-reference?`;
-  }
-
-  if (q.includes('hello') || q.includes('hi') || q.length < 15) {
-    const statusBlock = awarenessBlock || '• No attachments yet — try uploading a file, pasting a URL, or attaching module context\n';
-    return `${modePrefix}\n\nHello! I am your Grant Assistant powered by ${modelLabel} in ${modeLabel} mode.\n\nI can help you with:\n\n• **Drafting** proposals, concept notes, and narratives\n• **Reviewing** budget narratives and M&E frameworks\n• **Researching** funder priorities and eligibility\n• **Analyzing** RFP requirements\n• **Structuring** theory of change and logic models\n• **Processing** files, URLs, and context from any module\n\n**Current Mode:** ${modeLabel}\n${statusBlock}\nWhat would you like to work on?`;
-  }
-
-  return `${modePrefix}\n\nI have reviewed your request and here is my analysis (${modelLabel}):\n\n**Summary:**\nYour query touches on a key aspect of grant development. Let me break this down:\n\n**Key Considerations:**\n1. Strategic fit with funder priorities\n2. Evidence base for your approach\n3. Implementation feasibility\n4. Risk mitigation strategy\n\n**Recommendation:**\nBased on best practices in the sector, I would suggest structuring your response around the problem-solution-impact framework.\n\n**Context Awareness:**\n${awarenessBlock || '• No attachments provided\n'}\n**Next Steps:**\n- Clarify the specific outcome you are targeting\n- Identify your theory of change\n- Build the results chain\n\nWant me to go deeper on any particular aspect? I can also draft a specific section if you tell me which one.`;
+/** Used when the AI service cannot be reached: answer from AIMS data, in plain words. */
+function offlineReply(question: string): string {
+  const answer = answerQuery(question).replace(/^Summary:\n/, '');
+  return `I couldn't reach the AI service just now, so here's what I can tell you straight from AIMS:\n\n${answer}\n\nTry again in a moment for a fuller answer.`;
 }

@@ -15,14 +15,7 @@ interface InventoryItem {
   lastUpdated: string;
 }
 
-const MOCK_INVENTORY: InventoryItem[] = [
-  { id: 'inv-1', name: 'A4 Paper Reams', category: 'Stationery', quantity: 12, minStock: 20, location: 'Storage A', lastUpdated: '2026-08-03' },
-  { id: 'inv-2', name: 'HP Toner Cartridges', category: 'Stationery', quantity: 3, minStock: 5, location: 'Storage A', lastUpdated: '2026-08-01' },
-  { id: 'inv-3', name: 'Dell Laptops', category: 'Equipment', quantity: 15, minStock: 5, location: 'IT Room', lastUpdated: '2026-07-28' },
-  { id: 'inv-4', name: 'Office Chairs', category: 'Furniture', quantity: 45, minStock: 10, location: 'Storage B', lastUpdated: '2026-07-15' },
-  { id: 'inv-5', name: 'Whiteboard Markers', category: 'Stationery', quantity: 8, minStock: 15, location: 'Storage A', lastUpdated: '2026-08-02' },
-  { id: 'inv-6', name: 'Projectors', category: 'Equipment', quantity: 4, minStock: 2, location: 'AV Room', lastUpdated: '2026-06-20' },
-];
+const MOCK_INVENTORY: InventoryItem[] = [];
 
 export function InventoryManager() {
   const { filtered, bar } = useAdvancedFilter(MOCK_INVENTORY, {

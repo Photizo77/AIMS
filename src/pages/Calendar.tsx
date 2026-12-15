@@ -20,10 +20,7 @@ interface CalendarEvent {
   link?: string;
 }
 
-const STATIC_EVENTS: CalendarEvent[] = [
-  { id: 'ro1', date: '2026-09-05', title: 'Reorder due — Toner Cartridges', kind: 'reorder' },
-  { id: 'ro2', date: '2026-09-12', title: 'Reorder due — USB Dongles', kind: 'reorder' },
-];
+const STATIC_EVENTS: CalendarEvent[] = [];
 
 const KIND_STYLE: Record<CalendarEvent['kind'], { dot: string; label: string; cls: string }> = {
   grant: { dot: 'bg-aims-green', label: 'Grant deadline', cls: 'bg-aims-green/10 text-aims-green border-aims-green/20' },

@@ -61,14 +61,6 @@ export function TopNavBar({ sidebarCollapsed, onMenu }: TopNavBarProps) {
       </div>
 
       <div className="shrink-0 flex items-center gap-1 sm:gap-2 ml-auto">
-        <button
-          onClick={() => navigate('/forms')}
-          title="Forms Library"
-          className="flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-full text-slate-600 hover:bg-white hover:text-aims-green transition-colors"
-        >
-          <span className="material-symbols-outlined text-[20px]">description</span>
-          <span className="hidden md:block text-xs font-bold">Forms</span>
-        </button>
         <CheckInButton />
         <div className="hidden sm:block w-px h-6 bg-slate-300 mx-1" />
         <NotificationBell />

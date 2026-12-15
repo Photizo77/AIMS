@@ -1,19 +1,12 @@
 import { useState } from 'react'
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter'
 
-const projects = [
-  { id:'R-2025-01', title:'Land Rights & Tenure Security in Northern Uganda',     lead:'Dr. Grace Atim',   funder:'EU',           budget:'UGX 480M', start:'Jan 2025', end:'Dec 2026', status:'Active',   pct:38 },
-  { id:'R-2025-02', title:'Urban Land Use Patterns — Kampala Metropolitan Area',  lead:'Dr. Peter Oryem',  funder:'World Bank',   budget:'UGX 210M', start:'Mar 2025', end:'Feb 2026', status:'Active',   pct:22 },
-  { id:'R-2024-05', title:'GIS Mapping of Wetland Encroachments',                 lead:'Alice Nakato',     funder:'NEMA/ARDHI',  budget:'UGX 95M',  start:'Jun 2024', end:'Jun 2025', status:'Completed',pct:100 },
-  { id:'R-2024-04', title:'Customary Land Ownership Documentation Project',       lead:'Mark Tumwine',     funder:'USAID',        budget:'UGX 320M', start:'Sep 2024', end:'Aug 2025', status:'Active',   pct:71 },
-  { id:'R-2025-03', title:'Climate Change & Agricultural Land Use Study',          lead:'Dr. Sarah Odur',   funder:'DFID',         budget:'UGX 175M', start:'May 2025', end:'Apr 2027', status:'Planning', pct:5  },
-]
+// Research projects and publications are added by staff — nothing is pre-filled.
+type ResearchProject = { id: string; title: string; lead: string; funder: string; budget: string; start: string; end: string; status: string; pct: number }
+type Publication = { title: string; journal: string; year: number; authors: string }
+const projects: ResearchProject[] = []
 
-const publications = [
-  { title:'Tenure Insecurity and Agricultural Productivity in Uganda', journal:'Land Use Policy', year:2025, authors:'Atim, G. et al.' },
-  { title:'Urban Sprawl and Informal Settlements in Kampala', journal:'ARDHI Research Papers', year:2024, authors:'Oryem, P. & Nakato, A.' },
-  { title:'Customary vs Statutory Land Rights: A Comparative Study', journal:'African Land Studies', year:2024, authors:'Tumwine, M.' },
-]
+const publications: Publication[] = []
 
 const statusStyle = (s: string): React.CSSProperties => {
   if (s === 'Active')     return { backgroundColor:'rgba(15,107,62,0.10)', color:'#0F6B3E' }
@@ -62,10 +55,10 @@ export function Research() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         {[
-          { label:'Active Projects',    value:'4',   icon:'science',      ok:true,  badge:'2025' },
-          { label:'Total Budget',       value:'UGX 1.08B', icon:'savings', ok:true, badge:'All sources' },
-          { label:'Publications',       value:'12',  icon:'menu_book',    ok:true,  badge:'Since 2022' },
-          { label:'GIS Datasets',       value:'28',  icon:'map',          ok:true,  badge:'PostGIS' },
+          { label:'Active Projects',    value:String(projects.filter((p) => p.status === 'Active').length), icon:'science', ok:true, badge:'Now' },
+          { label:'Total Budget',       value:`UGX ${(projects.reduce((s, p) => s + toUGX(p.budget), 0) / 1e6).toLocaleString()}M`, icon:'savings', ok:true, badge:'All sources' },
+          { label:'Publications',       value:String(publications.length), icon:'menu_book', ok:true, badge:'All time' },
+          { label:'GIS Datasets',       value:'0',  icon:'map',          ok:true,  badge:'PostGIS' },
         ].map((c) => (
           <div key={c.label}
             style={{ backgroundColor:'#c1dbc3', padding:'24px', borderRadius:'12px', boxShadow:'0px 1px 3px rgba(0,0,0,0.05),0px 10px 15px -3px rgba(0,0,0,0.05)', border:'1px solid #a8c4aa', display:'flex', flexDirection:'column', justifyContent:'space-between', height:'128px' }}
@@ -96,6 +89,7 @@ export function Research() {
         {tab === 'Projects' && (
           <div style={{ padding:'24px' }} className="space-y-4">
             {projectBar}
+            {projectView.length === 0 && <p className="text-sm text-slate-400 italic text-center py-8">No research projects yet — use “New Project” to add the first one.</p>}
             {projectView.map((p) => (
               <div key={p.id} style={{ border:'1px solid #c3c6d0', borderRadius:'10px', padding:'18px', backgroundColor:'#f8f9ff' }} className="hover:shadow-md hover:-translate-y-0.5 transition-all">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -128,6 +122,7 @@ export function Research() {
         {tab === 'Publications' && (
           <div style={{ padding:'24px' }} className="space-y-4">
             {pubBar}
+            {pubView.length === 0 && <p className="text-sm text-slate-400 italic text-center py-8">No publications recorded yet.</p>}
             {pubView.map((pub, i) => (
               <div key={i} style={{ border:'1px solid #c3c6d0', borderRadius:'10px', padding:'18px', backgroundColor:'#f8f9ff' }} className="hover:bg-[#eff4ff] cursor-pointer transition-colors">
                 <div className="flex items-start gap-4">
@@ -150,7 +145,7 @@ export function Research() {
           <div style={{ padding:'24px', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', minHeight:'280px', gap:'16px' }}>
             <span className="material-symbols-outlined" style={{ fontSize:'64px', color:'#c3c6d0' }}>map</span>
             <p style={{ fontSize:'16px', fontWeight:600, color:'#43474f' }}>PostGIS Spatial Data Viewer</p>
-            <p style={{ fontSize:'14px', color:'#43474f', textAlign:'center', maxWidth:'400px' }}>Interactive mapping powered by PostGIS. 28 active datasets including land parcels, wetlands, urban boundaries and survey waypoints.</p>
+            <p style={{ fontSize:'14px', color:'#43474f', textAlign:'center', maxWidth:'400px' }}>Interactive mapping powered by PostGIS. No datasets have been added yet.</p>
             <button style={{ padding:'10px 24px', borderRadius:'8px', backgroundColor:'#0B4D2E', color:'#ffffff', fontSize:'13px', fontWeight:700 }} className="hover:opacity-90">
               Launch Map Viewer
             </button>

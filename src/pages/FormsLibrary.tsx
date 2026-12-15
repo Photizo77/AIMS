@@ -38,7 +38,13 @@ export function FormsLibrary() {
   // Information Form directly in employee self-service mode. The dispatch is
   // deferred one tick so the modal listener (mounted in AppShell) is live.
   useEffect(() => {
-    if (searchParams.get('form') !== 'hr-02') return;
+    const wanted = searchParams.get('form');
+    if (wanted && wanted !== 'hr-02') {
+      const f = FORMS_LIBRARY.find((x) => x.id === wanted);
+      if (f) setSelectedForm(f);
+      return;
+    }
+    if (wanted !== 'hr-02') return;
     const mode = searchParams.get('mode') === 'employee' ? 'employee' : 'admin';
     const timer = setTimeout(() => openEmployeeOnboarding(mode), 0);
     return () => clearTimeout(timer);

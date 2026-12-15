@@ -6,7 +6,6 @@ import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
 import { exportCsv, exportTableAsPdf } from '@/lib/export';
 import { financeService, type FinanceRecordType } from '@/services/financeService';
-import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { PageHero } from '@/components/ui/PageHero';
 import { AIPanel } from '@/components/ai/AIPanel';
 import { requisitionPriceFlags, cashFlowForecast, type AiInsight } from '@/lib/aiEngine';
@@ -255,7 +254,6 @@ export function Finance() {
 
       <p className="text-xs text-slate-500">Cash flow analytics — income, expenditure, budget health &amp; disbursement ledger. Records are editable; changes require ED approval.</p>
 
-      <FormsShortcut module={['finance', 'procurement']} title="Finance & Procurement Forms — Requisition · Procurement Request · Expense Reimbursement" />
 
       {/* AI Insights — anomaly detection & forecasting */}
       {(() => {

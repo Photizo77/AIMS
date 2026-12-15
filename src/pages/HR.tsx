@@ -18,7 +18,6 @@ import { PerformanceTab } from '@/components/admin/PerformanceTab';
 import { OffboardingTab } from '@/components/admin/OffboardingTab';
 import { HROverview } from '@/components/admin/HROverview';
 import { HRSummary } from '@/components/admin/HRSummary';
-import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { PageHero } from '@/components/ui/PageHero';
 import { AIPanel } from '@/components/ai/AIPanel';
 import { sentimentSummary, contractRenewalAdvice, type AiInsight } from '@/lib/aiEngine';
@@ -139,7 +138,6 @@ export function HR() {
         </TabBoundary>
       </div>
 
-      <FormsShortcut module={['hr', 'attendance']} title="HR Forms — Employment Contract · Employee Info · Appraisal · Leave · Offboarding" />
 
       {/* AI Insights — workforce intelligence */}
       {(() => {

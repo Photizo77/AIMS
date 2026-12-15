@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils';
 import { InventoryManager } from '@/components/inventory/InventoryManager';
 import { InventoryHub } from '@/components/inventory/InventoryHub';
 import { openFlagForED } from '@/components/grants/FlagForEDModal';
-import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { useLiveData } from '@/lib/useLiveData';
 import { inventoryGet } from '@/services/inventoryService';
 import { PageHero } from '@/components/ui/PageHero';
@@ -82,7 +81,6 @@ export function Inventory() {
   return (
     <div className="space-y-6">
       <PageHero title="Inventory & Asset Management" subtitle="Assets, stock & consumables, reorders, assignment, maintenance and stock-take" icon="inventory_2" />
-      <FormsShortcut module="inventory" title="Inventory Forms — Reorder Request · Asset Register Entry" />
       {user?.role === 'CD' ? <InventoryReadOnly /> : user?.role === 'COMPANY_ADMIN' || user?.role === 'ED' ? <InventoryHub /> : <InventoryManager />}
     </div>
   );
