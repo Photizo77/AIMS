@@ -16,6 +16,8 @@ import { armFlashSync, flashAllSystemData } from '@/lib/storage';
 export function AppShell() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
+  useEffect(() => { localStorage.setItem('sidebar-collapsed', String(collapsed)); }, [collapsed]);
 
   // Boot-time wiring: cross-tab flash sync, a browser-console flash hook and a
   // ?flash=1 URL trigger so the reset can run straight from any browser.
@@ -40,34 +42,26 @@ export function AppShell() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <TopNavBar />
+    <div className="min-h-screen bg-[var(--aims-page)]">
+      <TopNavBar sidebarCollapsed={collapsed} onMenu={() => setSidebarOpen(true)} />
 
-      <div className="hidden md:block fixed left-0 top-16 h-[calc(100vh-64px)] z-20">
-        <SideNavBar />
+      <div className="hidden md:block fixed left-0 top-0 h-screen z-30">
+        <SideNavBar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
       </div>
 
       {sidebarOpen && (
         <>
           <div
-            className="fixed inset-0 z-30 bg-black/30 md:hidden"
+            className="fixed inset-0 z-50 bg-black/30 md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="md:hidden fixed left-0 top-16 h-[calc(100vh-64px)] z-40">
-            <SideNavBar />
+          <div className="md:hidden fixed left-0 top-0 h-screen z-[60]">
+            <SideNavBar collapsed={false} onToggle={() => setSidebarOpen(false)} onNavigate={() => setSidebarOpen(false)} />
           </div>
         </>
       )}
 
-      <button
-        className="md:hidden fixed top-3.5 left-4 z-[60] p-2 rounded-lg text-slate-700 hover:bg-slate-200 transition-colors"
-        onClick={() => setSidebarOpen((o) => !o)}
-        aria-label="Toggle sidebar"
-      >
-        <span className="material-symbols-outlined text-[24px]">menu</span>
-      </button>
-
-      <main className={cn('pt-16 min-h-screen transition-all', 'md:pl-64')}>
+      <main className={cn('pt-16 min-h-screen transition-[padding] duration-300', collapsed ? 'md:pl-14' : 'md:pl-64')}>
         <div className="p-6 max-w-[1440px] mx-auto">
           <ErrorBoundary resetKey={location.pathname}>
             <Outlet />

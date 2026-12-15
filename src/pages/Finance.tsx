@@ -507,18 +507,18 @@ export function Finance() {
             {/* expenditure area (soft orange) */}
             <path d={`${trend.toPath(trend.pts.map((p) => ({ dx: p.dx, v: p.exp })))} L${trend.x(trend.last.dx).toFixed(1)},${trend.y(0).toFixed(1)} L${trend.x(0).toFixed(1)},${trend.y(0).toFixed(1)} Z`} fill="#eb3b14" opacity={0.08} />
             {/* income area (soft green) */}
-            <path d={`${trend.toPath(trend.pts.map((p) => ({ dx: p.dx, v: p.inc })))} L${trend.x(trend.last.dx).toFixed(1)},${trend.y(0).toFixed(1)} L${trend.x(0).toFixed(1)},${trend.y(0).toFixed(1)} Z`} fill="#286b25" opacity={0.12} />
+            <path d={`${trend.toPath(trend.pts.map((p) => ({ dx: p.dx, v: p.inc })))} L${trend.x(trend.last.dx).toFixed(1)},${trend.y(0).toFixed(1)} L${trend.x(0).toFixed(1)},${trend.y(0).toFixed(1)} Z`} fill="#0F6B3E" opacity={0.12} />
             {/* dashed forecast overlay */}
-            <line x1={trend.x(trend.last.dx)} y1={trend.y(trend.last.inc)} x2={trend.x(trend.endForecast.dx)} y2={trend.y(trend.endForecast.inc)} stroke="#286b25" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.7} />
+            <line x1={trend.x(trend.last.dx)} y1={trend.y(trend.last.inc)} x2={trend.x(trend.endForecast.dx)} y2={trend.y(trend.endForecast.inc)} stroke="#0F6B3E" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.7} />
             <line x1={trend.x(trend.last.dx)} y1={trend.y(trend.last.exp)} x2={trend.x(trend.endForecast.dx)} y2={trend.y(trend.endForecast.exp)} stroke="#eb3b14" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.7} />
             {/* forecast endpoint dots */}
-            <circle cx={trend.x(trend.endForecast.dx)} cy={trend.y(trend.endForecast.inc)} r={3} fill="#286b25" opacity={0.7} />
+            <circle cx={trend.x(trend.endForecast.dx)} cy={trend.y(trend.endForecast.inc)} r={3} fill="#0F6B3E" opacity={0.7} />
             <circle cx={trend.x(trend.endForecast.dx)} cy={trend.y(trend.endForecast.exp)} r={3} fill="#eb3b14" opacity={0.7} />
             {/* series lines + dots */}
-            <path d={trend.toPath(trend.pts.map((p) => ({ dx: p.dx, v: p.inc })))} fill="none" stroke="#286b25" strokeWidth={2} />
+            <path d={trend.toPath(trend.pts.map((p) => ({ dx: p.dx, v: p.inc })))} fill="none" stroke="#0F6B3E" strokeWidth={2} />
             <path d={trend.toPath(trend.pts.map((p) => ({ dx: p.dx, v: p.exp })))} fill="none" stroke="#eb3b14" strokeWidth={2} />
             {trend.pts.map((p, i) => (
-              <circle key={i} cx={trend.x(p.dx)} cy={trend.y(p.inc)} r={1.8} fill="#286b25" />
+              <circle key={i} cx={trend.x(p.dx)} cy={trend.y(p.inc)} r={1.8} fill="#0F6B3E" />
             ))}
             {trend.pts.map((p, i) => (
               <circle key={i} cx={trend.x(p.dx)} cy={trend.y(p.exp)} r={1.8} fill="#eb3b14" />

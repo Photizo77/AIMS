@@ -324,7 +324,7 @@ export function AIAssistant() {
         <div className="p-3 border-b border-slate-200">
           <button
             onClick={handleNewChat}
-            className="w-full py-2.5 bg-[#286b25] text-white text-sm font-bold rounded-lg hover:bg-[#1e5019] transition-colors flex items-center justify-center gap-2 shadow-sm"
+            className="w-full py-2.5 bg-[#0F6B3E] text-white text-sm font-bold rounded-lg hover:bg-[#1e5019] transition-colors flex items-center justify-center gap-2 shadow-sm"
           >
             <span className="material-symbols-outlined text-[18px]">add</span>New Chat
           </button>
@@ -337,7 +337,7 @@ export function AIAssistant() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search conversations…"
-              className="w-full text-xs border border-slate-200 rounded-lg pl-8 pr-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#286b25]/30"
+              className="w-full text-xs border border-slate-200 rounded-lg pl-8 pr-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F6B3E]/30"
             />
           </div>
         </div>
@@ -422,7 +422,7 @@ export function AIAssistant() {
                 onClick={() => setShowModePicker(!showModePicker)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                <span className="material-symbols-outlined text-[#286b25] text-[18px]">{currentMode.icon}</span>
+                <span className="material-symbols-outlined text-[#0F6B3E] text-[18px]">{currentMode.icon}</span>
                 <span className="text-sm font-bold text-slate-900">{currentMode.name}</span>
                 <span className="material-symbols-outlined text-slate-400 text-[16px]">expand_more</span>
               </button>
@@ -437,13 +437,13 @@ export function AIAssistant() {
                       }}
                       className={cn(
                         'w-full flex items-start gap-3 px-3 py-2.5 hover:bg-slate-50 transition-colors text-left',
-                        selectedMode === m.id && 'bg-[#286b25]/5'
+                        selectedMode === m.id && 'bg-[#0F6B3E]/5'
                       )}
                     >
                       <span
                         className={cn(
                           'material-symbols-outlined text-[20px] mt-0.5',
-                          selectedMode === m.id ? 'text-[#286b25]' : 'text-slate-400'
+                          selectedMode === m.id ? 'text-[#0F6B3E]' : 'text-slate-400'
                         )}
                       >
                         {m.icon}
@@ -452,7 +452,7 @@ export function AIAssistant() {
                         <p className="text-sm font-bold text-slate-900">{m.name}</p>
                         <p className="text-[10px] text-slate-500">{m.description}</p>
                       </div>
-                      {selectedMode === m.id && <span className="material-symbols-outlined text-[#286b25] text-[18px]">check</span>}
+                      {selectedMode === m.id && <span className="material-symbols-outlined text-[#0F6B3E] text-[18px]">check</span>}
                     </button>
                   ))}
                 </div>
@@ -465,7 +465,7 @@ export function AIAssistant() {
                 onClick={() => setShowModelPicker(!showModelPicker)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                <span className="material-symbols-outlined text-[#286b25] text-[18px]">{currentModel.icon}</span>
+                <span className="material-symbols-outlined text-[#0F6B3E] text-[18px]">{currentModel.icon}</span>
                 <span className="text-sm font-semibold text-slate-700">{currentModel.name}</span>
                 <span className="material-symbols-outlined text-slate-400 text-[16px]">expand_more</span>
               </button>
@@ -480,13 +480,13 @@ export function AIAssistant() {
                       }}
                       className={cn(
                         'w-full flex items-start gap-3 px-3 py-2.5 hover:bg-slate-50 transition-colors text-left',
-                        selectedModel === m.id && 'bg-[#286b25]/5'
+                        selectedModel === m.id && 'bg-[#0F6B3E]/5'
                       )}
                     >
                       <span
                         className={cn(
                           'material-symbols-outlined text-[20px] mt-0.5',
-                          selectedModel === m.id ? 'text-[#286b25]' : 'text-slate-400'
+                          selectedModel === m.id ? 'text-[#0F6B3E]' : 'text-slate-400'
                         )}
                       >
                         {m.icon}
@@ -495,7 +495,7 @@ export function AIAssistant() {
                         <p className="text-sm font-bold text-slate-900">{m.name}</p>
                         <p className="text-[10px] text-slate-500">{m.vendor} — {m.description}</p>
                       </div>
-                      {selectedModel === m.id && <span className="material-symbols-outlined text-[#286b25] text-[18px]">check</span>}
+                      {selectedModel === m.id && <span className="material-symbols-outlined text-[#0F6B3E] text-[18px]">check</span>}
                     </button>
                   ))}
                 </div>
@@ -508,8 +508,8 @@ export function AIAssistant() {
         <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
           {!activeConv || activeConv.messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
-              <div className="w-16 h-16 rounded-2xl bg-[#286b25]/10 flex items-center justify-center mb-4">
-                <span className="material-symbols-outlined text-[#286b25] text-[40px]">smart_toy</span>
+              <div className="w-16 h-16 rounded-2xl bg-[#0F6B3E]/10 flex items-center justify-center mb-4">
+                <span className="material-symbols-outlined text-[#0F6B3E] text-[40px]">smart_toy</span>
               </div>
               <h2 className="text-2xl font-extrabold text-slate-900 mb-1">Grant Assistant</h2>
               <p className="text-sm text-slate-500 mb-6 max-w-md">
@@ -539,7 +539,7 @@ export function AIAssistant() {
                   <div
                     className={cn(
                       'w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0',
-                      msg.role === 'user' ? 'bg-slate-700' : 'bg-[#286b25]'
+                      msg.role === 'user' ? 'bg-slate-700' : 'bg-[#0F6B3E]'
                     )}
                   >
                     {msg.role === 'user' ? (
@@ -552,7 +552,7 @@ export function AIAssistant() {
                     <div
                       className={cn(
                         'max-w-[85%] inline-block rounded-2xl px-4 py-2.5 text-sm',
-                        msg.role === 'user' ? 'bg-[#286b25] text-white rounded-tr-sm' : 'bg-slate-100 text-slate-900 rounded-tl-sm'
+                        msg.role === 'user' ? 'bg-[#0F6B3E] text-white rounded-tr-sm' : 'bg-slate-100 text-slate-900 rounded-tl-sm'
                       )}
                     >
                       {/* Attachments */}
@@ -585,7 +585,7 @@ export function AIAssistant() {
               ))}
               {isTyping && (
                 <div className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[#286b25] flex items-center justify-center flex-shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#0F6B3E] flex items-center justify-center flex-shrink-0">
                     <span className="material-symbols-outlined text-white text-[16px]">smart_toy</span>
                   </div>
                   <div className="bg-slate-100 rounded-2xl rounded-tl-sm px-4 py-3 inline-flex gap-1">
@@ -608,9 +608,9 @@ export function AIAssistant() {
               {attachments.map((att, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-[#286b25]/10 border border-[#286b25]/20 rounded-lg group"
+                  className="flex items-center gap-2 px-3 py-1.5 bg-[#0F6B3E]/10 border border-[#0F6B3E]/20 rounded-lg group"
                 >
-                  <span className="material-symbols-outlined text-[#286b25] text-[14px]">
+                  <span className="material-symbols-outlined text-[#0F6B3E] text-[14px]">
                     {att.type === 'file' ? 'attach_file' : att.type === 'url' ? 'link' : 'description'}
                   </span>
                   <span className="text-xs font-semibold text-slate-700 truncate max-w-[200px]">{att.name}</span>
@@ -638,12 +638,12 @@ export function AIAssistant() {
                   }
                 }}
                 placeholder="Paste URL here…"
-                className="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#286b25]/30"
+                className="flex-1 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0F6B3E]/30"
                 autoFocus
               />
               <button
                 onClick={handleUrlAttach}
-                className="px-4 py-2 bg-[#286b25] text-white text-sm font-bold rounded-lg hover:bg-[#1e5019] transition-colors"
+                className="px-4 py-2 bg-[#0F6B3E] text-white text-sm font-bold rounded-lg hover:bg-[#1e5019] transition-colors"
               >
                 Attach
               </button>
@@ -687,7 +687,7 @@ export function AIAssistant() {
             </div>
           )}
 
-          <div className="flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 focus-within:border-[#286b25] focus-within:ring-2 focus-within:ring-[#286b25]/20 transition-all">
+          <div className="flex items-end gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 focus-within:border-[#0F6B3E] focus-within:ring-2 focus-within:ring-[#0F6B3E]/20 transition-all">
             {/* Attachment buttons */}
             <div className="flex gap-1 flex-shrink-0">
               <button
@@ -709,7 +709,7 @@ export function AIAssistant() {
                 onClick={() => setShowUrlInput(!showUrlInput)}
                 className={cn(
                   'p-2 rounded-lg transition-colors',
-                  showUrlInput ? 'bg-[#286b25]/10 text-[#286b25]' : 'hover:bg-slate-200 text-slate-500'
+                  showUrlInput ? 'bg-[#0F6B3E]/10 text-[#0F6B3E]' : 'hover:bg-slate-200 text-slate-500'
                 )}
                 title="Attach URL"
               >
@@ -719,7 +719,7 @@ export function AIAssistant() {
                 onClick={() => setShowContextPicker(!showContextPicker)}
                 className={cn(
                   'p-2 rounded-lg transition-colors',
-                  showContextPicker ? 'bg-[#286b25]/10 text-[#286b25]' : 'hover:bg-slate-200 text-slate-500'
+                  showContextPicker ? 'bg-[#0F6B3E]/10 text-[#0F6B3E]' : 'hover:bg-slate-200 text-slate-500'
                 )}
                 title="Attach context from modules"
               >
@@ -747,7 +747,7 @@ export function AIAssistant() {
               className={cn(
                 'p-2 rounded-full transition-all flex-shrink-0',
                 (inputText.trim() || attachments.length > 0) && !isTyping
-                  ? 'bg-[#286b25] text-white hover:bg-[#1e5019]'
+                  ? 'bg-[#0F6B3E] text-white hover:bg-[#1e5019]'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               )}
             >
@@ -796,7 +796,7 @@ function ConversationItem({
         isActive ? 'bg-white border border-slate-200 shadow-sm' : 'hover:bg-white/50'
       )}
     >
-      {conv.pinned && <span className="material-symbols-outlined text-[#286b25] text-[12px] flex-shrink-0">push_pin</span>}
+      {conv.pinned && <span className="material-symbols-outlined text-[#0F6B3E] text-[12px] flex-shrink-0">push_pin</span>}
       <div className="flex-1 min-w-0" onClick={onSelect}>
         {isRenaming ? (
           <input
@@ -809,7 +809,7 @@ function ConversationItem({
               if (e.key === 'Enter') onRenameCommit();
               if (e.key === 'Escape') onRenameCommit();
             }}
-            className="w-full text-xs bg-white border border-[#286b25] rounded px-1 py-0.5 focus:outline-none"
+            className="w-full text-xs bg-white border border-[#0F6B3E] rounded px-1 py-0.5 focus:outline-none"
             autoFocus
           />
         ) : (
@@ -832,7 +832,7 @@ function ConversationItem({
             e.stopPropagation();
             onTogglePin();
           }}
-          className={cn('p-0.5 rounded hover:bg-slate-200/60 transition-colors', conv.pinned && 'text-[#286b25]')}
+          className={cn('p-0.5 rounded hover:bg-slate-200/60 transition-colors', conv.pinned && 'text-[#0F6B3E]')}
           title={conv.pinned ? 'Unpin' : 'Pin'}
         >
           <span className="material-symbols-outlined text-[14px]">push_pin</span>

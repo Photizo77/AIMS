@@ -239,7 +239,7 @@ export function GrantsAssistant() {
         aria-label="Open grants assistant chat"
         style={fabPos ? { left: fabPos.x, top: fabPos.y } : undefined}
         className={cn(
-          'fixed z-50 w-14 h-14 rounded-full bg-[#286b25] text-white shadow-xl hover:scale-105 hover:bg-[#1f5520] transition-all duration-150 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing',
+          'fixed z-50 w-14 h-14 rounded-full bg-[#0F6B3E] text-white shadow-xl hover:scale-105 hover:bg-[#1f5520] transition-all duration-150 flex items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing',
           fabPos ? '' : 'bottom-6 right-6'
         )}
       >
@@ -253,7 +253,7 @@ export function GrantsAssistant() {
       {open && (
         <div className="fixed bottom-24 right-6 z-50 w-[calc(100vw-3rem)] max-w-[400px] h-[min(560px,calc(100vh-8rem))] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="px-4 py-3 bg-[#286b25] text-white flex items-center justify-between">
+          <div className="px-4 py-3 bg-[#0F6B3E] text-white flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
                 <span className="material-symbols-outlined text-[20px]">smart_toy</span>
@@ -287,7 +287,7 @@ export function GrantsAssistant() {
           <div ref={listRef} className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
             {messages.map((m) => (
               <div key={m.id} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-                <div className={cn('max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap shadow-sm', m.role === 'user' ? 'bg-[#286b25] text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm')}>
+                <div className={cn('max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap shadow-sm', m.role === 'user' ? 'bg-[#0F6B3E] text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm')}>
                   {m.content}
                   {m.role === 'assistant' && (
                     <>
@@ -308,7 +308,7 @@ export function GrantsAssistant() {
                             <button
                               key={a.href}
                               onClick={() => { setOpen(false); navigate(a.href); }}
-                              className="shrink-0 text-[10px] font-bold text-white bg-[#286b25] hover:bg-[#1f5520] rounded-full px-2.5 py-1 transition-colors flex items-center gap-1"
+                              className="shrink-0 text-[10px] font-bold text-white bg-[#0F6B3E] hover:bg-[#1f5520] rounded-full px-2.5 py-1 transition-colors flex items-center gap-1"
                             >
                               <span className="material-symbols-outlined text-[11px]">open_in_new</span>{a.label}
                             </button>
@@ -363,7 +363,7 @@ export function GrantsAssistant() {
             <button
               onClick={() => handleSend(input)}
               disabled={!input.trim() || loading}
-              className="w-10 h-10 rounded-xl bg-[#286b25] text-white flex items-center justify-center hover:bg-[#1f5520] transition-colors disabled:opacity-40 shrink-0"
+              className="w-10 h-10 rounded-xl bg-[#0F6B3E] text-white flex items-center justify-center hover:bg-[#1f5520] transition-colors disabled:opacity-40 shrink-0"
               aria-label="Send message"
             >
               <span className="material-symbols-outlined text-[20px]">send</span>

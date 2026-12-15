@@ -89,8 +89,14 @@ export function GlobalSearch() {
       }
       if (e.key === 'Escape') setOpen(false);
     };
+    // The top-bar search pill asks for the overlay explicitly
+    const openFromBar = () => setOpen(true);
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener('aims:open-search', openFromBar);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.removeEventListener('aims:open-search', openFromBar);
+    };
   }, []);
 
   // Any navigation (login landing, tab switches, back/forward) closes the overlay

@@ -14,7 +14,6 @@ import { getDirectoryEntries, listPendingSubmissions } from '@/services/employee
 import { CHIP, ACCENT, FILL, type ColorKey } from '@/lib/uiTheme';
 import { ExecutiveBrief } from '@/components/ai/ExecutiveBrief';
 import { useNotifications } from '@/context/NotificationContext';
-import { CheckInCard } from '@/components/dashboard/CheckInCard';
 import { PayslipReviewPanel } from '@/components/admin/PayslipReviewPanel';
 import { GrantsPipelineBoard } from '@/components/grants/GrantsPipelineBoard';
 import { GrantReviewQueue } from '@/components/grants/GrantReviewQueue';
@@ -52,11 +51,14 @@ function readFeedPosts(): FeedPost[] {
 }
 
 function StatCard({ title, value, icon, color }: { title: string; value: string; icon: string; color: ColorKey }) {
+  // Reference-design card: figure and label on the left, solid round icon on the right
   return (
-    <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-5 shadow-sm hover:shadow-md transition-shadow', ACCENT[color])}>
-      <div className={cn('w-11 h-11 rounded-lg flex items-center justify-center mb-4', CHIP[color])}><span className="material-symbols-outlined text-[24px]">{icon}</span></div>
-      <p className="text-2xl font-extrabold text-slate-900 tracking-tight">{value}</p>
-      <p className="text-sm font-semibold text-slate-600 mt-1">{title}</p>
+    <div className={cn('bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-3', ACCENT[color])}>
+      <div className="min-w-0">
+        <p className="text-[26px] font-semibold leading-tight text-aims-green tracking-tight">{value}</p>
+        <p className="text-sm font-semibold text-slate-800 mt-1">{title}</p>
+      </div>
+      <div className={cn('w-12 h-12 rounded-full flex items-center justify-center shrink-0', color === 'red' ? 'bg-red-500 text-white' : 'bg-aims-green text-white')}><span className="material-symbols-outlined text-[24px]">{icon}</span></div>
     </div>
   );
 }
@@ -520,7 +522,6 @@ function EDDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="exec" title="AI Insights — Your Decision Queue" />
 
-      <CheckInCard />
 
       {/* CD Flags — priority interrupts */}
       {flagService.getOpenFlags().length > 0 && (
@@ -784,7 +785,6 @@ function AdminDashboard() {
 
 function FinanceDashboard() {
   const { user } = useAuth();
-  const showCheckIn = user?.role === 'FINANCE';
   const { showToast } = useNotifications();
   const navigate = useNavigate();
   const pendingEdits = financeService.getPendingEdits();
@@ -847,7 +847,6 @@ function FinanceDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="finance" title="AI Insights — Cash & Budgets" />
 
-      {showCheckIn && <CheckInCard />}
 
       {/* At a Glance strip */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -1022,9 +1021,7 @@ function FinanceDashboard() {
 }
 
 function GrantDashboard() {
-  const { user } = useAuth();
   const grants = grantService.getAllGrants();
-  const showCheckIn = user?.role === 'GRANT_WRITER' || user?.role === 'GRANTS_MANAGER';
   const unassigned = grants.filter((g) => !g.handler || g.handler === 'Unassigned').length;
   const active = grants.filter((g) => !['awarded', 'declined'].includes(g.stage)).length;
   const pipelineTotal = grants.filter((g) => !['awarded', 'declined'].includes(g.stage)).reduce((s, g) => s + g.amountRequested, 0);
@@ -1054,7 +1051,6 @@ function GrantDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="grants" title="AI Insights — Grants & Funders" />
 
-      {showCheckIn && <CheckInCard />}
 
       <SharedLibraryWidget />
       <Section title="Grants Assistant" subtitle="Fine-tuned on ARDHI's documents & the grants tracker — ask about history, missed deadlines and live opportunities">
@@ -1084,7 +1080,6 @@ function GrantDashboard() {
 function InnovatorDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const showCheckIn = user?.role === 'INNOVATOR';
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('list');
 
   // FIX: Use getAllProjects to show the ENTIRE organizational pipeline (drafts/reviews excluded)
@@ -1132,7 +1127,6 @@ function InnovatorDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="innovations" title="AI Insights — Pipeline Readiness" />
 
-      {showCheckIn && <CheckInCard />}
 
       <SharedLibraryWidget />
 
@@ -1263,7 +1257,6 @@ function SysAdminDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="system" title="AI Insights — Security & Accounts" />
 
-      <CheckInCard />
 
       {/* System status — deployment facts, not a fabricated health claim */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between flex-wrap gap-3">
@@ -1420,7 +1413,6 @@ function HRDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="hr" title="AI Insights — Workforce" />
 
-      <CheckInCard />
 
       <Section title="Quick Actions" subtitle="Manage workforce operations">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1538,7 +1530,6 @@ function InventoryDashboard() {
       {/* AI insight strip — compact, immediately after the stats */}
       <DashboardAiInsights scope="inventory" title="AI Insights — Assets & Stock" />
 
-      <CheckInCard />
 
       <Section title="Inventory Overview" subtitle="Live from aims_inventory — assets by category">
         <div className="space-y-3">
@@ -1608,5 +1599,5 @@ function InventoryDashboard() {
 }
 
 function DefaultDashboard() {
-  return (<div className="space-y-6"><CheckInCard /><SharedLibraryWidget /><div className="p-8 text-center text-slate-500">Welcome to Ardhi.</div></div>);
+  return (<div className="space-y-6"><SharedLibraryWidget /><div className="p-8 text-center text-slate-500">Welcome to Ardhi.</div></div>);
 }

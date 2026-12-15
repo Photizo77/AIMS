@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -8,22 +8,25 @@
    ARDHI Design Tokens
    ═══════════════════════════════════════════════════════════ */
 :root {
-  --aims-navy: #053664;
-  --aims-green: #286b25;
+  --aims-navy: #0B4D2E;
+  --aims-green: #0F6B3E;
   --aims-orange: #eb3b14;
   --aims-mint: #c1dbc3;
+  --aims-green-dark: #0B5A33;
+  --aims-page: #F1F4F6;
 }
 
 /* Base styles */
 @layer base {
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Montserrat', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-slate-100 text-slate-900;
+    @apply text-slate-900;
+    background-color: var(--aims-page);
     font-weight: 400;
     letter-spacing: -0.01em;
   }
@@ -39,7 +42,7 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: rgba(40, 107, 37, 0.25);
+    background: rgba(15, 107, 62, 0.25);
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -78,28 +81,28 @@
    to work without needing the colors in tailwind.config
    ═══════════════════════════════════════════════════════════ */
 
-/* Navy  #053664 = rgb(5,54,100) */
-.bg-aims-navy\/5  { background-color: rgba(5,54,100,0.05); }
-.bg-aims-navy\/10 { background-color: rgba(5,54,100,0.10); }
-.bg-aims-navy\/15 { background-color: rgba(5,54,100,0.15); }
-.bg-aims-navy\/20 { background-color: rgba(5,54,100,0.20); }
-.bg-aims-navy\/30 { background-color: rgba(5,54,100,0.30); }
-.text-aims-navy\/10 { color: rgba(5,54,100,0.10); }
-.text-aims-navy\/20 { color: rgba(5,54,100,0.20); }
-.border-aims-navy\/10 { border-color: rgba(5,54,100,0.10); }
-.border-aims-navy\/20 { border-color: rgba(5,54,100,0.20); }
-.border-aims-navy\/30 { border-color: rgba(5,54,100,0.30); }
+/* Navy  #0B4D2E = rgb(11,77,46) */
+.bg-aims-navy\/5  { background-color: rgba(11,77,46,0.05); }
+.bg-aims-navy\/10 { background-color: rgba(11,77,46,0.10); }
+.bg-aims-navy\/15 { background-color: rgba(11,77,46,0.15); }
+.bg-aims-navy\/20 { background-color: rgba(11,77,46,0.20); }
+.bg-aims-navy\/30 { background-color: rgba(11,77,46,0.30); }
+.text-aims-navy\/10 { color: rgba(11,77,46,0.10); }
+.text-aims-navy\/20 { color: rgba(11,77,46,0.20); }
+.border-aims-navy\/10 { border-color: rgba(11,77,46,0.10); }
+.border-aims-navy\/20 { border-color: rgba(11,77,46,0.20); }
+.border-aims-navy\/30 { border-color: rgba(11,77,46,0.30); }
 
-/* Green  #286b25 = rgb(40,107,37) */
-.bg-aims-green\/5  { background-color: rgba(40,107,37,0.05); }
-.bg-aims-green\/10 { background-color: rgba(40,107,37,0.10); }
-.bg-aims-green\/15 { background-color: rgba(40,107,37,0.15); }
-.bg-aims-green\/20 { background-color: rgba(40,107,37,0.20); }
-.bg-aims-green\/30 { background-color: rgba(40,107,37,0.30); }
-.text-aims-green\/15 { color: rgba(40,107,37,0.15); }
-.border-aims-green\/10 { border-color: rgba(40,107,37,0.10); }
-.border-aims-green\/20 { border-color: rgba(40,107,37,0.20); }
-.border-aims-green\/30 { border-color: rgba(40,107,37,0.30); }
+/* Green  #0F6B3E = rgb(15,107,62) */
+.bg-aims-green\/5  { background-color: rgba(15,107,62,0.05); }
+.bg-aims-green\/10 { background-color: rgba(15,107,62,0.10); }
+.bg-aims-green\/15 { background-color: rgba(15,107,62,0.15); }
+.bg-aims-green\/20 { background-color: rgba(15,107,62,0.20); }
+.bg-aims-green\/30 { background-color: rgba(15,107,62,0.30); }
+.text-aims-green\/15 { color: rgba(15,107,62,0.15); }
+.border-aims-green\/10 { border-color: rgba(15,107,62,0.10); }
+.border-aims-green\/20 { border-color: rgba(15,107,62,0.20); }
+.border-aims-green\/30 { border-color: rgba(15,107,62,0.30); }
 
 /* Orange  #eb3b14 = rgb(235,59,20) */
 .bg-aims-orange\/5  { background-color: rgba(235,59,20,0.05); }
@@ -134,10 +137,10 @@ input[type='radio'] {
    Gradient utilities
    ═══════════════════════════════════════════════════════════ */
 .bg-grad-navy {
-  background: linear-gradient(135deg, #053664 0%, #0b4070 100%);
+  background: linear-gradient(135deg, #0B4D2E 0%, #0F6B3E 100%);
 }
 .bg-grad-green {
-  background: linear-gradient(135deg, #286b25 0%, #3f8f3a 100%);
+  background: linear-gradient(135deg, #0F6B3E 0%, #178A52 100%);
 }
 .bg-grad-orange {
   background: linear-gradient(135deg, #eb3b14 0%, #f2662e 100%);
@@ -184,4 +187,55 @@ input[type='radio'] {
 
 .slide-in-from-bottom-4 {
   animation: slide-in-from-bottom 0.3s ease-out;
+}
+/* ═══════════════════════════════════════════════════════════
+   Card style — flat white cards with soft shadow, no outline
+   (matches the reference design). Targets the white panel
+   pattern used across pages so content stays untouched.
+   ═══════════════════════════════════════════════════════════ */
+.bg-white.border.rounded-xl,
+.bg-white.border.rounded-2xl,
+.bg-white.border.rounded-lg.shadow-sm {
+  border-width: 0;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(11, 40, 26, 0.04), 0 8px 20px rgba(11, 40, 26, 0.06);
+}
+.bg-white.border.rounded-xl:hover,
+.bg-white.border.rounded-2xl:hover {
+  box-shadow: 0 1px 2px rgba(11, 40, 26, 0.05), 0 10px 26px rgba(11, 40, 26, 0.09);
+}
+
+/* Headings in the reference use medium-weight geometric type */
+h1, h2, h3 { letter-spacing: -0.005em; }
+.font-black { font-weight: 800; }
+
+/* ═══════════════════════════════════════════════════════════
+   Sidebar — two-tone green with the active item cut into the
+   panel. The rows above and below the active item get the
+   inverted (concave) curve so the white pill merges into the page.
+   ═══════════════════════════════════════════════════════════ */
+.aims-side { background: var(--aims-page); }
+.aims-rail { background: var(--aims-green-dark); }
+.aims-panel { background: var(--aims-green); }
+.aims-panel.before-active { border-bottom-right-radius: 22px; }
+.aims-panel.after-active { border-top-right-radius: 22px; }
+.aims-panel.is-active {
+  background: var(--aims-page);
+  color: var(--aims-green);
+  border-top-left-radius: 9999px;
+  border-bottom-left-radius: 9999px;
+}
+
+/* Icon chips inside cards become solid round badges (reference design).
+   Red chips keep red so warnings still stand out. */
+:is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:has(> .material-symbols-outlined) {
+  border-radius: 9999px;
+  background-color: var(--aims-green);
+  color: #fff;
+}
+:is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:is(.bg-red-50, .bg-red-100, .bg-red-500):has(> .material-symbols-outlined) {
+  background-color: #ef4444;
+}
+:is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:has(> .material-symbols-outlined) > .material-symbols-outlined {
+  color: #fff;
 }

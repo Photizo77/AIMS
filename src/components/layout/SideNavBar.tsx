@@ -1,96 +1,116 @@
 // src/components/layout/SideNavBar.tsx
-// Navigation only — the account/profile card lives in the top bar
-// (TopNavBar avatar menu: photo, settings, sign out). Keeping the rail
-// free of the profile block lets the nav list use the full height.
-import { useState, useEffect } from 'react';
+// Two-tone green navigation (reference design): a dark icon rail and a green
+// label panel. The active item is a pill in the page colour that merges into
+// the content area; the rows above and below it curve inward around it.
+// The account/profile menu lives in the top bar.
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { getVisibleNavItems } from '@/config/navigation';
+import { ArdhiLogo } from './ArdhiLogo';
 import { cn } from '@/lib/utils';
 
-export function SideNavBar() {
+interface SideNavBarProps {
+  collapsed: boolean;
+  onToggle: () => void;
+  onNavigate?: () => void;
+}
+
+export function SideNavBar({ collapsed, onToggle, onNavigate }: SideNavBarProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-
-  // 1. Collapsible state with localStorage persistence
-  const [collapsed, setCollapsed] = useState(() => {
-    return localStorage.getItem('sidebar-collapsed') === 'true';
-  });
-
-  useEffect(() => {
-    localStorage.setItem('sidebar-collapsed', String(collapsed));
-  }, [collapsed]);
 
   if (!user) return null;
 
   const navItems = getVisibleNavItems(user.role);
 
-  // Determine if a nav item is currently active — exactly one item active at a time
+  // Exactly one item active at a time
   const isActive = (href: string): boolean => {
     const [pathPart, queryPart] = href.split('?');
     if (queryPart) {
-      // e.g. /dashboard?view=grants — active only when the same query is present
       return location.pathname === pathPart && location.search.includes(queryPart);
     }
     if (pathPart === '/dashboard') {
-      // The plain Dashboard item must not light up while a ?view= redirect is shown
       return location.pathname === '/dashboard' && !location.search.includes('view=');
     }
     return location.pathname === pathPart || location.pathname.startsWith(pathPart + '/');
   };
 
+  const activeIndex = navItems.findIndex((item) => isActive(item.href));
+
   return (
     <aside
       className={cn(
-        "h-full bg-white border-r border-slate-200 flex flex-col overflow-hidden transition-all duration-300",
-        collapsed ? "w-16" : "w-64"
+        'aims-side h-full flex flex-col overflow-y-auto overflow-x-hidden transition-[width] duration-300',
+        collapsed ? 'w-14' : 'w-64'
       )}
     >
-      {/* Header / Logo Area with Toggle */}
-      <div className="flex items-center justify-between px-3 py-4 border-b border-slate-200 shrink-0">
+      {/* Header row: collapse toggle on the rail, ARDHI logo on the panel */}
+      <div className="flex shrink-0 h-20">
+        <div className="aims-rail w-14 shrink-0 flex items-start justify-center pt-5">
+          <button
+            onClick={onToggle}
+            className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <span className="material-symbols-outlined text-[22px]">{collapsed ? 'menu' : 'menu_open'}</span>
+          </button>
+        </div>
         {!collapsed && (
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#286b25] text-white flex items-center justify-center font-bold text-sm">
-              A
+          <div className={cn('aims-panel flex-1 flex items-center px-3 rounded-tr-[22px]', activeIndex === 0 && 'before-active')}>
+            <div className="bg-white rounded-xl px-2 py-1 shadow-sm">
+              <ArdhiLogo />
             </div>
-            <span className="font-bold text-slate-900">AIMS</span>
           </div>
         )}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors flex-shrink-0"
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <span className="material-symbols-outlined text-[20px]">
-            {collapsed ? 'chevron_right' : 'chevron_left'}
-          </span>
-        </button>
       </div>
 
-      {/* Nav Items — full remaining height, scrolls independently */}
-      <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-0.5">
-        {navItems.map((item) => {
-          const active = isActive(item.href);
+      {/* Nav rows */}
+      <nav className="flex flex-col shrink-0" aria-label="Main">
+        {navItems.map((item, i) => {
+          const active = i === activeIndex;
+          const go = () => { navigate(item.href); onNavigate?.(); };
           return (
-            <button
-              key={item.title + item.href}
-              onClick={() => navigate(item.href)}
-              title={collapsed ? item.title : undefined}
-              className={cn(
-                'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-left transition-colors duration-150',
-                collapsed ? 'justify-center' : 'justify-start',
-                active
-                  ? 'bg-[#286b25] text-white'
-                  : 'text-slate-700 hover:bg-[#286b25] hover:text-white'
+            <div key={item.title + item.href} className="flex h-11">
+              <button
+                onClick={go}
+                title={item.title}
+                aria-label={collapsed ? item.title : undefined}
+                className={cn(
+                  'aims-rail w-14 shrink-0 relative flex items-center justify-center transition-colors',
+                  active ? 'text-white' : 'text-white/60 hover:text-white'
+                )}
+              >
+                {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-white" />}
+                <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
+              </button>
+              {!collapsed && (
+                <div className={cn('aims-panel flex-1 min-w-0', active && 'pl-2', i === activeIndex - 1 && 'before-active', i === activeIndex + 1 && 'after-active')}>
+                  <button
+                    onClick={go}
+                    className={cn(
+                      'w-full h-full flex items-center px-4 text-[13px] font-semibold text-left transition-colors',
+                      active ? 'aims-panel is-active' : 'text-white/90 hover:text-white hover:bg-white/10'
+                    )}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    <span className="truncate">{item.title}</span>
+                  </button>
+                </div>
               )}
-            >
-              <span className="material-symbols-outlined text-[20px] flex-shrink-0">{item.icon}</span>
-              {!collapsed && <span className="truncate">{item.title}</span>}
-            </button>
+            </div>
           );
         })}
       </nav>
+
+      {/* Filler to the bottom of the screen */}
+      <div className="flex flex-1 min-h-6">
+        <div className="aims-rail w-14 shrink-0" />
+        {!collapsed && (
+          <div className={cn('aims-panel flex-1 rounded-br-[22px]', activeIndex === navItems.length - 1 && 'after-active')} />
+        )}
+      </div>
     </aside>
   );
 }

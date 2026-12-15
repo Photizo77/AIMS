@@ -10,8 +10,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export const CHART_COLORS = {
-  navy: '#053664',
-  green: '#286b25',
+  navy: '#0B4D2E',
+  green: '#0F6B3E',
   orange: '#eb3b14',
   mint: '#6ea96a',
   slate: '#94a3b8',

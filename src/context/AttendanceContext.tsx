@@ -1,7 +1,7 @@
 // src/context/AttendanceContext.tsx
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { recordAutoCheckIn, recordUserCheckIn, recordUserCheckOut } from '@/services/attendanceService';
+import { recordUserCheckIn, recordUserCheckOut } from '@/services/attendanceService';
 
 export type CheckInMode = 'physical' | 'remote';
 
@@ -13,6 +13,8 @@ interface AttendanceState {
   location: string | null;
   /** True when a physical check-in passed the 200 m office geofence */
   locationVerified?: boolean;
+  /** YYYY-MM-DD the state belongs to */
+  day?: string;
 }
 
 interface AttendanceContextType extends AttendanceState {
@@ -24,69 +26,62 @@ const AttendanceContext = createContext<AttendanceContextType | undefined>(undef
 
 const STORAGE_PREFIX = 'aims_attendance_';
 
+function today(): string {
+  const d = new Date(); // local calendar day (Kampala), not UTC
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const EMPTY: AttendanceState = { isCheckedIn: false, checkInTime: null, checkOutTime: null, checkInMode: 'physical', location: null, locationVerified: false };
+
+// A saved check-in only counts for the day it was made.
 function loadState(userId: string): AttendanceState {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + userId);
-    if (raw) return JSON.parse(raw) as AttendanceState;
+    if (raw) {
+      const saved = JSON.parse(raw) as AttendanceState;
+      if (saved.day === today()) return saved;
+    }
   } catch { /* ignore */ }
-  return { isCheckedIn: false, checkInTime: null, checkOutTime: null, checkInMode: 'physical', location: null, locationVerified: false };
+  return EMPTY;
 }
 
 export function AttendanceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [state, setState] = useState<AttendanceState>(() => loadState(user?.id ?? 'guest'));
+  const [state, setState] = useState<AttendanceState>(() => (user ? loadState(user.id) : EMPTY));
   const lastUserId = useRef<string | null>(user?.id ?? null);
 
-  // Persist per user
+  // Each person sees their own check-in. Check-in and check-out are done by
+  // the person from the top bar, verified by GPS at the ARDHI office; signing
+  // in or out of AIMS no longer checks anyone in or out.
   useEffect(() => {
-    if (user) {
-      try {
-        localStorage.setItem(STORAGE_PREFIX + user.id, JSON.stringify(state));
-      } catch { /* ignore */ }
-    }
-  }, [state, user]);
-
-  // Auto check-in when the user logs in; record check-out when they log out.
-  // Login -> check-in, logout -> check-out => a full-day attendance record for
-  // offsite staff (no idle auto-logout; the person decides when to log off).
-  useEffect(() => {
-    if (user) {
-      if (lastUserId.current !== user.id) {
-        lastUserId.current = user.id;
-        const now = new Date();
-        const timeString = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-        // Write the dated attendance record into the register (auto check-in on login).
-        try { recordAutoCheckIn(user.id, user.name, 'System login — office session'); } catch { /* register unavailable */ }
-        setState({
-          isCheckedIn: true,
-          checkInTime: timeString,
-          checkOutTime: null,
-          checkInMode: 'remote',
-          location: 'System login — office session',
-        });
-      }
-    } else if (lastUserId.current) {
-      // Logging out = check-out: stamp the register record with the check-out time.
-      try { recordUserCheckOut(lastUserId.current); } catch { /* register unavailable */ }
-      lastUserId.current = null;
-      setState((prev) => (prev.isCheckedIn
-        ? { ...prev, isCheckedIn: false, checkOutTime: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }
-        : prev));
+    const id = user?.id ?? null;
+    if (id !== lastUserId.current) {
+      lastUserId.current = id;
+      setState(id ? loadState(id) : EMPTY);
     }
   }, [user]);
+
+  // Write-through save, so a user switch can never copy one person's state to another
+  const save = (next: AttendanceState) => {
+    if (user) {
+      try { localStorage.setItem(STORAGE_PREFIX + user.id, JSON.stringify(next)); } catch { /* ignore */ }
+    }
+    setState(next);
+  };
 
   const checkIn = (mode: CheckInMode, location: string, verified = false) => {
     const now = new Date();
     const timeString = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     // Write the check-in into the attendance register (physical only when geofence-verified).
     try { recordUserCheckIn(user?.id ?? '', user?.name, mode, location, verified); } catch { /* register unavailable */ }
-    setState({
+    save({
       isCheckedIn: true,
       checkInTime: timeString,
       checkOutTime: null,
       checkInMode: mode,
       location,
       locationVerified: mode === 'physical' ? verified : false,
+      day: today(),
     });
   };
 
@@ -95,7 +90,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
     const timeString = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     // Stamp the register record with the check-out time (duration is computed there).
     try { recordUserCheckOut(user?.id ?? ''); } catch { /* register unavailable */ }
-    setState((prev) => ({ ...prev, isCheckedIn: false, checkOutTime: timeString }));
+    save({ ...state, isCheckedIn: false, checkOutTime: timeString, day: today() });
   };
 
   return (

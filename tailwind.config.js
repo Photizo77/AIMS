@@ -9,10 +9,10 @@ export default {
     extend: {
       colors: {
         // AIMS Design System — Corporate Modernism
-        'primary':                   '#002141',
+        'primary':                   '#08391F',
         'on-primary':                '#ffffff',
-        'primary-container':         '#053664',
-        'on-primary-container':      '#7ca0d4',
+        'primary-container':         '#0B4D2E',
+        'on-primary-container':      '#8fd1ac',
         'primary-fixed':             '#d4e3ff',
         'primary-fixed-dim':         '#a4c9ff',
         'on-primary-fixed':          '#001c39',
@@ -63,23 +63,23 @@ export default {
         'on-background':             '#0b1c30',
 
         // Brand aliases used in designs
-        'aims-navy':                 '#053664',
+        'aims-navy':                 '#0B4D2E',
         'aims-mint':                 '#f1f6f1',
         'aims-mint-card':            '#c1dbc3',
         'aims-mint-border':          '#a8c4aa',
         'aims-orange':               '#eb3b14',
-        'forest-green':              '#286b25',
+        'forest-green':              '#0F6B3E',
         'soft-mint':                 '#c1dbc3',
         'brand-orange':              '#eb3b14',
         'orange-red':                '#eb3b14',
 
         // ── Sign-in screen identity (ARDHI green system) ──
-        'login-primary':             '#004a13',
-        'login-primary-container':   '#1e6327',
+        'login-primary':             '#0F6B3E',
+        'login-primary-container':   '#0B5A33',
         'login-on-primary':          '#ffffff',
         'login-primary-fixed':       '#abf4a7',
         'login-on-primary-container':'#95dd92',
-        'login-tertiary-container':  '#1a6422',
+        'login-tertiary-container':  '#0F6B3E',
         'login-bg':                  '#e8ede4',
         'login-surface-lowest':      '#ffffff',
         'login-surface-low':         '#f1f3ff',
@@ -111,9 +111,9 @@ export default {
         'container-max': '1440px',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Montserrat', 'sans-serif'],
         code: ['Inter', 'monospace'],
-        jakarta: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        jakarta: ['Montserrat', 'sans-serif'],
       },
       fontSize: {
         'display-lg':          ['48px', { lineHeight: '56px', letterSpacing: '-0.02em', fontWeight: '700' }],

@@ -11,7 +11,7 @@ interface StatusChipProps {
 
 const variantStyles: Record<ChipVariant, string> = {
   pending:    'bg-[rgba(235,59,20,0.10)] text-aims-orange',
-  completed:  'bg-[rgba(40,107,37,0.10)] text-forest-green',
+  completed:  'bg-[rgba(15,107,62,0.10)] text-forest-green',
   info:       'bg-primary-fixed text-primary',
   review:     'bg-surface-container-high text-primary',
   blocked:    'bg-error-container text-error',

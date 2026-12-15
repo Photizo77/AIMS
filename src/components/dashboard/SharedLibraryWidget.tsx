@@ -21,7 +21,7 @@ export function SharedLibraryWidget() {
     <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-[#286b25] text-[22px]">local_library</span>
+          <span className="material-symbols-outlined text-[#0F6B3E] text-[22px]">local_library</span>
           <div>
             <h3 className="text-base font-bold text-slate-900">Shared Reference Library</h3>
             <p className="text-xs text-slate-500">Quick access — available to all roles</p>
@@ -48,18 +48,18 @@ export function SharedLibraryWidget() {
               }
               showToast({ title: 'Download Started', message: doc.title, type: 'success' });
             }}
-            className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-100 hover:bg-slate-50 hover:border-[#286b25]/30 transition-colors text-left group"
+            className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-100 hover:bg-slate-50 hover:border-[#0F6B3E]/30 transition-colors text-left group"
           >
             <span className={cn('material-symbols-outlined text-[20px] flex-shrink-0', doc.color)}>
               {doc.icon}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-900 truncate group-hover:text-[#286b25] transition-colors">
+              <p className="text-xs font-bold text-slate-900 truncate group-hover:text-[#0F6B3E] transition-colors">
                 {doc.title}
               </p>
               <p className="text-[10px] text-slate-400">{doc.fileType} • {doc.size}</p>
             </div>
-            <span className="material-symbols-outlined text-[16px] text-slate-300 group-hover:text-[#286b25] flex-shrink-0">
+            <span className="material-symbols-outlined text-[16px] text-slate-300 group-hover:text-[#0F6B3E] flex-shrink-0">
               download
             </span>
           </button>

@@ -15,8 +15,8 @@ const publications = [
 ]
 
 const statusStyle = (s: string): React.CSSProperties => {
-  if (s === 'Active')     return { backgroundColor:'rgba(40,107,37,0.10)', color:'#286b25' }
-  if (s === 'Completed')  return { backgroundColor:'#e5eeff', color:'#002141' }
+  if (s === 'Active')     return { backgroundColor:'rgba(15,107,62,0.10)', color:'#0F6B3E' }
+  if (s === 'Completed')  return { backgroundColor:'#e5eeff', color:'#08391F' }
   return { backgroundColor:'rgba(235,59,20,0.10)', color:'#eb3b14' }
 }
 
@@ -27,10 +27,10 @@ export function Research() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
         <div>
-          <h1 style={{ fontSize:'32px', fontWeight:600, lineHeight:'40px', letterSpacing:'-0.01em', color:'#002141' }}>Research</h1>
+          <h1 style={{ fontSize:'32px', fontWeight:600, lineHeight:'40px', letterSpacing:'-0.01em', color:'#08391F' }}>Research</h1>
           <p style={{ fontSize:'16px', lineHeight:'24px', color:'#43474f', marginTop:'4px' }}>Research projects, publications &amp; spatial mapping data</p>
         </div>
-        <button style={{ fontSize:'12px', fontWeight:600, padding:'8px 16px', borderRadius:'8px', backgroundColor:'#053664', color:'#ffffff', alignSelf:'flex-start' }}
+        <button style={{ fontSize:'12px', fontWeight:600, padding:'8px 16px', borderRadius:'8px', backgroundColor:'#0B4D2E', color:'#ffffff', alignSelf:'flex-start' }}
           className="hover:opacity-90 flex items-center gap-1">
           <span className="material-symbols-outlined" style={{ fontSize:'16px' }}>add</span>New Project
         </button>
@@ -48,12 +48,12 @@ export function Research() {
             style={{ backgroundColor:'#c1dbc3', padding:'24px', borderRadius:'12px', boxShadow:'0px 1px 3px rgba(0,0,0,0.05),0px 10px 15px -3px rgba(0,0,0,0.05)', border:'1px solid #a8c4aa', display:'flex', flexDirection:'column', justifyContent:'space-between', height:'128px' }}
             className="hover:shadow-md">
             <div className="flex justify-between items-start">
-              <span style={{ fontSize:'12px', fontWeight:700, letterSpacing:'0.05em', color:'#002141', textTransform:'uppercase' }}>{c.label}</span>
+              <span style={{ fontSize:'12px', fontWeight:700, letterSpacing:'0.05em', color:'#08391F', textTransform:'uppercase' }}>{c.label}</span>
               <span className="material-symbols-outlined" style={{ fontSize:'22px', color:'rgba(0,33,65,0.4)' }}>{c.icon}</span>
             </div>
             <div className="flex items-end justify-between">
-              <span style={{ fontSize:'24px', fontWeight:600, color:'#002141' }}>{c.value}</span>
-              <span style={{ fontSize:'10px', fontWeight:700, backgroundColor:'rgba(40,107,37,0.10)', color:'#286b25', padding:'4px 16px', borderRadius:'9999px' }}>{c.badge}</span>
+              <span style={{ fontSize:'24px', fontWeight:600, color:'#08391F' }}>{c.value}</span>
+              <span style={{ fontSize:'10px', fontWeight:700, backgroundColor:'rgba(15,107,62,0.10)', color:'#0F6B3E', padding:'4px 16px', borderRadius:'9999px' }}>{c.badge}</span>
             </div>
           </div>
         ))}
@@ -64,7 +64,7 @@ export function Research() {
         <div style={{ display:'flex', borderBottom:'1px solid #c3c6d0' }}>
           {(['Projects','Publications','GIS'] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              style={{ padding:'12px 24px', fontSize:'14px', fontWeight: tab === t ? 700 : 500, color: tab === t ? '#002141' : '#43474f', borderBottom: tab === t ? '2px solid #053664' : '2px solid transparent', background:'none', cursor:'pointer' }}>
+              style={{ padding:'12px 24px', fontSize:'14px', fontWeight: tab === t ? 700 : 500, color: tab === t ? '#08391F' : '#43474f', borderBottom: tab === t ? '2px solid #0B4D2E' : '2px solid transparent', background:'none', cursor:'pointer' }}>
               {t}
             </button>
           ))}
@@ -77,7 +77,7 @@ export function Research() {
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span style={{ fontSize:'12px', fontWeight:700, color:'#053664' }}>{p.id}</span>
+                      <span style={{ fontSize:'12px', fontWeight:700, color:'#0B4D2E' }}>{p.id}</span>
                       <span style={{ ...statusStyle(p.status), fontSize:'10px', fontWeight:700, padding:'2px 10px', borderRadius:'9999px' }}>{p.status}</span>
                     </div>
                     <p style={{ fontSize:'15px', fontWeight:600, color:'#0b1c30', marginBottom:'6px' }}>{p.title}</p>
@@ -90,9 +90,9 @@ export function Research() {
                     </div>
                   </div>
                   <div style={{ minWidth:'120px', textAlign:'right' }}>
-                    <span style={{ fontSize:'20px', fontWeight:700, color: p.pct === 100 ? '#286b25' : '#002141' }}>{p.pct}%</span>
+                    <span style={{ fontSize:'20px', fontWeight:700, color: p.pct === 100 ? '#0F6B3E' : '#08391F' }}>{p.pct}%</span>
                     <div style={{ backgroundColor:'#e5eeff', borderRadius:'9999px', height:'6px', marginTop:'6px' }}>
-                      <div style={{ width:`${p.pct}%`, height:'6px', borderRadius:'9999px', backgroundColor: p.pct === 100 ? '#286b25' : p.pct >= 50 ? '#053664' : '#eb3b14' }} />
+                      <div style={{ width:`${p.pct}%`, height:'6px', borderRadius:'9999px', backgroundColor: p.pct === 100 ? '#0F6B3E' : p.pct >= 50 ? '#0B4D2E' : '#eb3b14' }} />
                     </div>
                   </div>
                 </div>
@@ -106,13 +106,13 @@ export function Research() {
             {publications.map((pub, i) => (
               <div key={i} style={{ border:'1px solid #c3c6d0', borderRadius:'10px', padding:'18px', backgroundColor:'#f8f9ff' }} className="hover:bg-[#eff4ff] cursor-pointer transition-colors">
                 <div className="flex items-start gap-4">
-                  <span className="material-symbols-outlined" style={{ fontSize:'32px', color:'#053664', flexShrink:0 }}>article</span>
+                  <span className="material-symbols-outlined" style={{ fontSize:'32px', color:'#0B4D2E', flexShrink:0 }}>article</span>
                   <div>
                     <p style={{ fontSize:'15px', fontWeight:600, color:'#0b1c30', marginBottom:'4px' }}>{pub.title}</p>
                     <p style={{ fontSize:'13px', color:'#43474f' }}>{pub.authors}</p>
                     <div className="flex gap-3 mt-2">
-                      <span style={{ fontSize:'11px', backgroundColor:'#e5eeff', color:'#002141', padding:'2px 10px', borderRadius:'9999px', fontWeight:600 }}>{pub.journal}</span>
-                      <span style={{ fontSize:'11px', backgroundColor:'rgba(40,107,37,0.10)', color:'#286b25', padding:'2px 10px', borderRadius:'9999px', fontWeight:600 }}>{pub.year}</span>
+                      <span style={{ fontSize:'11px', backgroundColor:'#e5eeff', color:'#08391F', padding:'2px 10px', borderRadius:'9999px', fontWeight:600 }}>{pub.journal}</span>
+                      <span style={{ fontSize:'11px', backgroundColor:'rgba(15,107,62,0.10)', color:'#0F6B3E', padding:'2px 10px', borderRadius:'9999px', fontWeight:600 }}>{pub.year}</span>
                     </div>
                   </div>
                 </div>
@@ -126,7 +126,7 @@ export function Research() {
             <span className="material-symbols-outlined" style={{ fontSize:'64px', color:'#c3c6d0' }}>map</span>
             <p style={{ fontSize:'16px', fontWeight:600, color:'#43474f' }}>PostGIS Spatial Data Viewer</p>
             <p style={{ fontSize:'14px', color:'#43474f', textAlign:'center', maxWidth:'400px' }}>Interactive mapping powered by PostGIS. 28 active datasets including land parcels, wetlands, urban boundaries and survey waypoints.</p>
-            <button style={{ padding:'10px 24px', borderRadius:'8px', backgroundColor:'#053664', color:'#ffffff', fontSize:'13px', fontWeight:700 }} className="hover:opacity-90">
+            <button style={{ padding:'10px 24px', borderRadius:'8px', backgroundColor:'#0B4D2E', color:'#ffffff', fontSize:'13px', fontWeight:700 }} className="hover:opacity-90">
               Launch Map Viewer
             </button>
           </div>

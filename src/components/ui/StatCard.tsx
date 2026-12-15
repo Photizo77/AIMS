@@ -9,22 +9,23 @@ interface StatCardProps {
   className?: string
 }
 
+// Reference-design card: figure and label on the left, solid round icon on the right
 export function StatCard({ label, value, icon, badge, className }: StatCardProps) {
   return (
     <div
       className={cn(
-        'bg-aims-mint-card p-lg rounded-xl shadow-level-1 border border-aims-mint-border flex flex-col justify-between h-32 hover:shadow-md hover:-translate-y-0.5 transition-all',
+        'bg-white p-5 rounded-xl shadow-level-1 flex items-center justify-between gap-3 h-32 hover:shadow-md transition-shadow',
         className
       )}
     >
-      <div className="flex justify-between items-start">
-        <span className="text-label-md text-primary font-bold uppercase tracking-wider">{label}</span>
-        <span className="material-symbols-outlined text-primary/40 text-[22px]">{icon}</span>
+      <div className="min-w-0">
+        <span className="block text-[26px] font-semibold leading-tight text-aims-green">{value}</span>
+        <span className="block text-sm font-semibold text-slate-800 mt-1">{label}</span>
+        {badge && <div className="mt-2">{badge}</div>}
       </div>
-      <div className="flex items-end justify-between">
-        <span className="text-headline-md font-headline-md text-primary">{value}</span>
-        {badge}
-      </div>
+      <span className="w-12 h-12 rounded-full bg-aims-green text-white flex items-center justify-center shrink-0">
+        <span className="material-symbols-outlined text-[24px]">{icon}</span>
+      </span>
     </div>
   )
 }
