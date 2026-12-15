@@ -16,7 +16,7 @@ export function GrantsPipelineBoard() {
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('list');
   const [searchQuery, setSearchQuery] = useState('');
-  const [grants, setGrants] = useState<GrantRecord[]>(() => grantService.getAllGrants());
+  const [grants, setGrants] = useState<GrantRecord[]>(() => grantService.getCurrentGrants());
 
   if (!user) return null;
   const canExpressInterest = user.role === 'GRANT_WRITER' || user.role === 'GRANTS_MANAGER';
@@ -44,7 +44,7 @@ export function GrantsPipelineBoard() {
   const handleExpressInterest = (g: GrantRecord) => {
     const updated = grantService.expressInterest(g.id, user.name);
     if (updated && updated.handler === user.name) {
-      setGrants([...grantService.getAllGrants()]);
+      setGrants([...grantService.getCurrentGrants()]);
       addNotification({ title: 'Grant Assigned', message: `You are now assigned to "${g.title}".`, type: 'success', link: `/grants/${g.id}` });
       showToast({ title: 'Assigned', message: `You are now the handler for "${g.title}".`, type: 'success' });
     } else {

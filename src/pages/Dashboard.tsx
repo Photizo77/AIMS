@@ -458,7 +458,7 @@ function EDDashboard() {
   const edFinExpense = financeService.totalExpense();
   const edFinNet = edFinIncome - edFinExpense;
   const edCommitted = liveReqs.filter((r) => r.status === 'pushed' || r.status === 'approved').reduce((s, r) => s + (r.amount ?? 0), 0);
-  const edGrantsOpen = grantService.getAllGrants().filter((g) => g.stage !== 'declined' && g.stage !== 'awarded');
+  const edGrantsOpen = grantService.getCurrentGrants().filter((g) => g.stage !== 'declined' && g.stage !== 'awarded');
   const edGrantsDue7 = edGrantsOpen.filter((g) => daysUntil(g.deadline) <= 7 && daysUntil(g.deadline) >= 0).length;
   const edExecProjects = innovationService.getAllProjects().filter(isExecutingProject);
   const edFlaggedProjects = edExecProjects.filter((p) => p.daysInStage > 14);
@@ -1021,7 +1021,7 @@ function FinanceDashboard() {
 }
 
 function GrantDashboard() {
-  const grants = grantService.getAllGrants();
+  const grants = grantService.getCurrentGrants();
   const unassigned = grants.filter((g) => !g.handler || g.handler === 'Unassigned').length;
   const active = grants.filter((g) => !['awarded', 'declined'].includes(g.stage)).length;
   const pipelineTotal = grants.filter((g) => !['awarded', 'declined'].includes(g.stage)).reduce((s, g) => s + g.amountRequested, 0);

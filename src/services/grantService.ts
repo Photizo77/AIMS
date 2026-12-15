@@ -114,9 +114,33 @@ if (grants.length === 0) {
   } catch { /* ignore */ }
 }
 
+/** Local (Kampala) calendar day as YYYY-MM-DD */
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** True once the grant's deadline day has passed (the deadline day itself still counts) */
+export function isPastDeadline(g: GrantRecord): boolean {
+  const day = (g.deadline ?? '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < todayIso();
+}
+
+/** A grant counts as applied for once it reached submission (or a decision) */
+export function wasApplied(g: GrantRecord): boolean {
+  return g.stage === 'submitted' || g.stage === 'under_review' || g.stage === 'awarded' || g.stage === 'declined';
+}
+
 export const grantService = {
-  /** ALL grants (org-wide views: dashboard, ED/CD, pipeline board) */
+  /** ALL grants, including past deadlines (reports, totals, look-ups) */
   getAllGrants: (): GrantRecord[] => grants,
+
+  /** Grants whose deadline has not passed: what lists, boards and pop-ups show */
+  getCurrentGrants: (): GrantRecord[] => grants.filter((g) => !isPastDeadline(g)),
+
+  /** Grants whose deadline has passed, newest deadline first, for the History view */
+  getGrantHistory: (): GrantRecord[] =>
+    grants.filter(isPastDeadline).sort((a, b) => b.deadline.localeCompare(a.deadline)),
 
   /** Grants assigned to a specific person (handler or contributor) */
   getMyGrants: (userName: string): GrantRecord[] =>

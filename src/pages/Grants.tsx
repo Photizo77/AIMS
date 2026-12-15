@@ -17,6 +17,7 @@ import { FormsShortcut } from '@/components/forms/FormsShortcut';
 import { AIPanel } from '@/components/ai/AIPanel';
 import { grantPipelineInsights } from '@/lib/aiEngine';
 import { useLiveData } from '@/lib/useLiveData';
+import { GrantHistory } from '@/components/grants/GrantHistory';
 
 
 // Roles that see the FULL org-wide pipeline on this page
@@ -113,6 +114,7 @@ export function Grants() {
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
           <GrantsPipelineBoard />
         </div>
+        <GrantHistory />
       </div>
     );
   }
@@ -120,7 +122,8 @@ export function Grants() {
   // ── Grant Writers / everyone else: MY GRANTS personal workspace ──
   const userName = user.name;
   // Live store (not the static seed) so grants added by any writer appear instantly
-  const allLiveGrants = grantService.getAllGrants();
+  // Grants past their deadline leave the lists automatically (see Grant History)
+  const allLiveGrants = grantService.getCurrentGrants();
   const myGrants = allLiveGrants.filter((g) => g.handler === userName || g.contributors.includes(userName));
   const showAll = scope === 'shared';
   const visibleBase = showAll ? allLiveGrants : myGrants;
@@ -139,7 +142,7 @@ export function Grants() {
   const activeMine = myGrants.filter((g) => !['awarded', 'declined'].includes(g.stage));
   const nextDeadline = activeMine.length > 0 ? activeMine.reduce((min, g) => daysUntil(g.deadline) < daysUntil(min.deadline) ? g : min) : null;
   const myPendingTasks = myGrants.reduce((count, g) => count + g.milestones.filter((m) => !m.completed && m.assignee === userName).length, 0);
-  const mySecured = myGrants.filter((g) => g.stage === 'awarded').reduce((s, g) => s + (g.amountAwarded ?? 0), 0);
+  const mySecured = grantService.getMyGrants(userName).filter((g) => g.stage === 'awarded').reduce((s, g) => s + (g.amountAwarded ?? 0), 0);
 
   const getDeadlineColor = (days: number) => days <= 7 ? 'text-red-500 bg-red-50 border-red-200' : days <= 30 ? 'text-aims-orange bg-aims-orange/10 border-aims-orange/20' : 'text-slate-500 bg-slate-50 border-slate-200';
 
@@ -368,6 +371,9 @@ export function Grants() {
         })}
       </div>
       )}
+
+      {/* Past deadlines — applied for or not */}
+      <GrantHistory only={showAll ? undefined : (g) => g.handler === userName || g.contributors.includes(userName)} />
 
       {/* Add Grant Modal — any grant writer can add a shared opportunity */}
       {showAdd && (

@@ -26,7 +26,7 @@ const COMPACT_LIMIT = 3;
 
 function buildInsights(scope: InsightScope): AiInsight[] {
   const out: AiInsight[] = [];
-  const grants = grantService.getAllGrants();
+  const grants = grantService.getCurrentGrants();
   const openGrants = grants.filter((g) => !['awarded', 'declined'].includes(g.stage));
   const dueSoon = openGrants.filter((g) => daysUntil(g.deadline) <= 7);
   const projects = innovationService.getAllProjects().filter(isExecutingProject);
