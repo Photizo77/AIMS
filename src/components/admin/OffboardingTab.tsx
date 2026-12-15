@@ -119,9 +119,9 @@ export function OffboardingTab() {
       {showStart && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setShowStart(false)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">Start Offboarding</h3>
-              <button onClick={() => setShowStart(false)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+            <div className="px-5 py-4 bg-white border-b border-slate-200 rounded-t-xl flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">Start Offboarding</h3>
+              <button onClick={() => setShowStart(false)} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[20px]">close</span></button>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const c = startOffboarding({ name: f.get('name') as string, exitDate: f.get('exitDate') as string, exitType: f.get('exitType') as string || undefined, lastWorkingDay: f.get('lastWorkingDay') as string || undefined, noticeDays: Number(f.get('noticeDays')) || undefined, reason: f.get('reason') as string || undefined, handoverTo: f.get('handoverTo') as string || undefined, settlementNotes: f.get('settlementNotes') as string || undefined }); setShowStart(false); showToast({ title: 'Offboarding Started', message: `Exit checklist created for ${c.name}.`, type: 'success' }); }} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
               {/* Section A — employee & exit */}

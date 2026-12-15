@@ -40,9 +40,9 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between sticky top-0">
-          <h3 className="text-sm font-bold text-white">{title}</h3>
-          <button onClick={onClose} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+        <div className="px-5 py-4 bg-white border-b border-slate-200 rounded-t-xl flex items-center justify-between sticky top-0">
+          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[20px]">close</span></button>
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -531,15 +531,15 @@ export function InventoryHub() {
       {assetDetail && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setAssetDetail(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between sticky top-0">
+            <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between sticky top-0">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[10px] font-bold text-white font-mono">{assetDetail.tag}</span>
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/15 uppercase">{assetDetail.category}</span>
+                  <span className="text-[10px] font-bold text-slate-900 font-mono">{assetDetail.tag}</span>
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 uppercase">{assetDetail.category}</span>
                 </div>
                 <h3 className="text-lg font-extrabold">{assetDetail.name}</h3>
               </div>
-              <button onClick={() => setAssetDetail(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+              <button onClick={() => setAssetDetail(null)} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[22px]">close</span></button>
             </div>
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">

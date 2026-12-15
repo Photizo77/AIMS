@@ -35,7 +35,7 @@ function formHtml(form: FormDefinition): string {
   .code { color: #43474f; font-size: 11px; margin-bottom: 6px; }
   .conf { color: #b45309; font-weight: 700; font-size: 11px; }
   .instr { background: #F1F4F6; padding: 10px 12px; border-radius: 8px; margin: 12px 0 18px; }
-  h2 { font-size: 13px; color: #fff; background: #0F6B3E; padding: 6px 10px; border-radius: 6px; margin: 22px 0 10px; }
+  h2 { font-size: 13px; color: #0B4D2E; background: #E3F3EA; padding: 6px 10px; border-radius: 6px; margin: 22px 0 10px; }
   .desc { color: #43474f; margin: -4px 0 10px; }
   .field { margin: 0 0 14px; page-break-inside: avoid; }
   .label { font-weight: 700; margin-bottom: 4px; }

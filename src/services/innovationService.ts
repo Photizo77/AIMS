@@ -248,6 +248,22 @@ export const innovationService = {
     return project;
   },
 
+  /** Hand a milestone to someone else (innovation leads allocate project work) */
+  assignMilestone: (projectId: string, milestoneId: string, assigneeName: string, actorName: string): InnovationProject | undefined => {
+    const project = projects.find((p) => p.id === projectId);
+    if (!project) return undefined;
+    const target = project.milestones.find((m) => m.id === milestoneId);
+    if (!target || target.assigneeName === assigneeName) return project;
+    project.milestones = project.milestones.map((m) => (m.id === milestoneId ? { ...m, assigneeName } : m));
+    project.activityLog = [
+      ...project.activityLog,
+      { id: nextId('a'), timestamp: new Date().toISOString(), actorName, type: 'milestone_update', description: `Assigned "${target.title}" to ${assigneeName}` },
+    ];
+    project.updatedAt = new Date().toISOString().slice(0, 10);
+    saveProjects();
+    return project;
+  },
+
   /** Add a comment/update to a project */
   addComment: (projectId: string, comment: Omit<InnovationComment, 'id' | 'createdAt'>): InnovationProject | undefined => {
     const project = projects.find((p) => p.id === projectId);

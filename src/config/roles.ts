@@ -10,6 +10,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   GRANTS_MANAGER: 'Grants Manager (Team Lead)',
   GRANT_WRITER: 'Grant Writer',
   INNOVATOR: 'Innovator / Developer',
+  HEAD_OF_INNOVATIONS: 'Head of Innovations',
 };
 
 export const ROLE_HIERARCHY: Record<Role, number> = {
@@ -19,32 +20,33 @@ export const ROLE_HIERARCHY: Record<Role, number> = {
   COMPANY_ADMIN: 80,
   FINANCE: 70,
   GRANTS_MANAGER: 65,
+  HEAD_OF_INNOVATIONS: 60,
   GRANT_WRITER: 50,
   INNOVATOR: 40,
 };
 
 // Module access map: which roles can access which modules
 const MODULE_ACCESS: Record<string, Role[]> = {
-  dashboard: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
-  feed: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
-  attendance: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
+  dashboard: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
+  feed: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
+  attendance: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
   hr_admin: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN'],
   grants: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'GRANTS_MANAGER', 'GRANT_WRITER'],
-  innovations: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'INNOVATOR'],
+  innovations: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
   finance: ['CD', 'ED', 'SYS_ADMIN', 'FINANCE'],
   procurement: ['CD', 'ED', 'SYS_ADMIN', 'FINANCE'],
   approvals: ['CD', 'ED', 'FINANCE'],
-  documents: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
-  knowledge: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
-  research: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
-  forms: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
+  documents: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
+  knowledge: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
+  research: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
+  forms: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
   inventory: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN'],
-  calendar: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
+  calendar: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
   reports: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE'],
   crm: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN'],
-  analytics: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
+  analytics: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
   rbac: ['SYS_ADMIN'],
-  settings: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR'],
+  settings: ['CD', 'ED', 'SYS_ADMIN', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR', 'HEAD_OF_INNOVATIONS'],
 };
 
 /** Union of all module keys used for route protection */
@@ -64,4 +66,12 @@ export function hasModuleAccess(role: Role, module: string): boolean {
   const allowedRoles = MODULE_ACCESS[module];
   if (!allowedRoles) return false;
   return allowedRoles.includes(role);
+}
+/**
+ * Innovation leads run the innovation team: allocate tasks, review proposals
+ * and manage any project. The Head of Innovations role, and the System
+ * Administrator (who has every right in AIMS).
+ */
+export function isInnovationLead(role: Role): boolean {
+  return role === 'HEAD_OF_INNOVATIONS' || role === 'SYS_ADMIN';
 }

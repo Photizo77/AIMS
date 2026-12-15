@@ -31,15 +31,15 @@ export function FormLibraryModal() {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setForm(null)}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold text-white font-mono">FORM-{form.code}</span>
-              {form.confidentiality && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/15">{form.confidentiality}</span>}
+              <span className="text-[10px] font-bold text-slate-900 font-mono">FORM-{form.code}</span>
+              {form.confidentiality && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100">{form.confidentiality}</span>}
             </div>
             <h3 className="text-lg font-extrabold">{form.title}</h3>
           </div>
-          <button onClick={() => setForm(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={() => setForm(null)} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
         <div className="flex-1 overflow-y-auto p-6">
           {form.instructions && (

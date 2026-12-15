@@ -143,15 +143,15 @@ export function OnboardStepModal({
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-4 bg-aims-navy text-white flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-start gap-3">
-            <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0"><span className="material-symbols-outlined text-[20px]">{meta.icon}</span></span>
+            <span className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0"><span className="material-symbols-outlined text-[20px]">{meta.icon}</span></span>
             <div>
-              <h3 className="text-sm font-bold text-white">{meta.title}</h3>
-              <p className="text-[11px] text-white mt-0.5">{onboardee.name}</p>
+              <h3 className="text-sm font-bold text-slate-900">{meta.title}</h3>
+              <p className="text-[11px] text-slate-900 mt-0.5">{onboardee.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined text-[20px]">close</span></button>
+          <button onClick={onClose} className="text-slate-400 hover:text-[#0F6B3E] shrink-0"><span className="material-symbols-outlined text-[20px]">close</span></button>
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">

@@ -129,19 +129,19 @@ export function FormRenderer({ form, onSubmit, onClose }: FormRendererProps) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-aims-navy rounded-xl p-5 text-white">
+      <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0F6B3E] p-5">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] font-bold text-white uppercase tracking-wider">ARDHI | Form {form.code}</span>
-          {form.confidentiality && <span className="text-[10px] font-bold text-aims-orange bg-aims-orange/20 px-2 py-0.5 rounded">{form.confidentiality}</span>}
+          <span className="text-[10px] font-bold text-[#0F6B3E] uppercase tracking-wider">ARDHI | Form {form.code}</span>
+          {form.confidentiality && <span className="text-[10px] font-bold text-aims-orange bg-aims-orange/10 px-2 py-0.5 rounded">{form.confidentiality}</span>}
         </div>
-        <h2 className="text-xl font-extrabold tracking-tight">{form.title}</h2>
-        {form.instructions && <p className="text-xs text-white mt-1">{form.instructions}</p>}
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900">{form.title}</h2>
+        {form.instructions && <p className="text-xs font-semibold text-slate-500 mt-1">{form.instructions}</p>}
       </div>
 
       {form.sections.map((section, idx) => (
         <div key={idx} className="bg-white rounded-xl border border-slate-200 p-5">
           <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-aims-navy/10 text-aims-navy flex items-center justify-center text-[10px] font-extrabold">{idx + 1}</span>
+            <span className="w-6 h-6 rounded-full bg-[#E3F3EA] text-[#0F6B3E] flex items-center justify-center text-[10px] font-extrabold">{idx + 1}</span>
             {section.title}
           </h3>
           {section.description && <p className="text-xs text-slate-500 mb-3">{section.description}</p>}

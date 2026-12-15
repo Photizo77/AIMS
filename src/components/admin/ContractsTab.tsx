@@ -234,12 +234,12 @@ function ContractDetailModal({ contract, onClose }: { contract: Contract; onClos
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-bold text-white font-mono">{contract.id} · {contract.type}</p>
+            <p className="text-[10px] font-bold text-slate-900 font-mono">{contract.id} · {contract.type}</p>
             <h3 className="text-lg font-extrabold">Employment Contract — {contract.employeeName}</h3>
           </div>
-          <button onClick={onClose} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={onClose} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
         <div className="p-6 space-y-3">
           <div className="grid grid-cols-2 gap-3">

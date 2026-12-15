@@ -35,6 +35,7 @@ import { DATA_VAULT_VERSION, DATA_VAULT_BASELINE } from '@/lib/storage';
 import { GRANT_STAGES, daysUntil } from '@/data/grants';
 import { KpiTiles, VisualCard, GreenPill, FunnelChart, GreenDonut, GreenBars, CheckInHeatmap } from '@/components/dashboard/ExecVisuals';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
+import { InnovationLeadPanel } from '@/components/innovations/InnovationLeadPanel';
 
 
 // ── Company feed (persisted) ──
@@ -261,6 +262,7 @@ export function Dashboard() {
   if (role === 'GRANT_WRITER' || role === 'GRANTS_MANAGER') return <GrantDashboard />;
   if (role === 'INNOVATOR') return <InnovatorDashboard />;
   if (role === 'SYS_ADMIN') return <SysAdminDashboard />;
+  if (role === 'HEAD_OF_INNOVATIONS') return <HeadOfInnovationsDashboard />;
   
   return <DefaultDashboard />;
 }
@@ -1242,9 +1244,22 @@ function InnovatorDashboard() {
   );
 }
 
+function HeadOfInnovationsDashboard() {
+  const { user } = useAuth();
+  return (
+    <div className="space-y-6">
+      <PageHero title="Head of Innovations" subtitle={`${user?.name ?? 'Your'} team — allocate work, review proposals and keep projects moving`} icon="lightbulb" />
+      <InnovationLeadPanel />
+    </div>
+  );
+}
+
 function SysAdminDashboard() {
   const navigate = useNavigate();
   const [showAuditLog, setShowAuditLog] = useState(false);
+  const { user } = useAuth();
+  const [view, setView] = useState<'system' | 'innovation'>(() => (localStorage.getItem('aims_sysadmin_view') === 'innovation' ? 'innovation' : 'system'));
+  const pickView = (v: 'system' | 'innovation') => { setView(v); try { localStorage.setItem('aims_sysadmin_view', v); } catch { /* ignore */ } };
   useLiveData();
   const managedUsers = userOpsGet.users();
   const auditTrail = userOpsGet.audit();
@@ -1261,7 +1276,21 @@ function SysAdminDashboard() {
   }));
   return (
     <div className="space-y-6">
-      <PageHero title="System Telemetry" subtitle="Platform stability, security and configuration" icon="monitoring" />
+      <PageHero
+        title={view === 'innovation' ? 'Innovation Team' : 'System Telemetry'}
+        subtitle={view === 'innovation' ? `${user?.name ?? 'You'} — allocate work, review proposals and keep projects moving` : 'Platform stability, security and configuration'}
+        icon={view === 'innovation' ? 'lightbulb' : 'monitoring'}
+        actions={
+          <div className="flex bg-white/15 rounded-full p-1" role="tablist" aria-label="Dashboard view">
+            {([['system', 'System', 'monitoring'], ['innovation', 'Innovation team', 'lightbulb']] as const).map(([k, label, icon]) => (
+              <button key={k} role="tab" aria-selected={view === k} onClick={() => pickView(k)} className={cn('flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-colors', view === k ? 'bg-white text-[#0F6B3E]' : 'text-white hover:bg-white/10')}>
+                <span className="material-symbols-outlined text-[16px]">{icon}</span>{label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      {view === 'innovation' ? <InnovationLeadPanel /> : (<>
       {/* Stat cards lead the page — real account/audit figures only */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <button onClick={() => navigate('/user-management')} className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-navy p-4 shadow-sm hover:shadow-md transition-shadow">
@@ -1412,6 +1441,7 @@ function SysAdminDashboard() {
           </div>
         </Section>
       )}
+      </>)}
     </div>
   );
 }

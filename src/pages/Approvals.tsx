@@ -92,16 +92,16 @@ function RequisitionDetailModal({ req, onClose }: { req: Requisition; onClose: (
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="px-6 py-4 bg-aims-navy text-white flex items-center justify-between sticky top-0">
+        <div className="px-6 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between sticky top-0">
           <div>
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="text-[10px] font-bold text-white font-mono">{req.id}</span>
+              <span className="text-[10px] font-bold text-slate-900 font-mono">{req.id}</span>
               <span className={cn('text-[9px] font-bold px-1.5 py-0.5 rounded uppercase', STATUS_BADGE[req.status].cls)}>{STATUS_BADGE[req.status].label}</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15">{req.dept}</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100">{req.dept}</span>
             </div>
             <h3 className="text-lg font-extrabold">{req.title}</h3>
           </div>
-          <button onClick={onClose} className="text-white hover:text-white"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={onClose} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
 
         <div className="p-6 space-y-5">

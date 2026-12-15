@@ -45,11 +45,12 @@ function getCategoryAccess(role: string, category: DocCategory): AccessLevel {
     CD: { governance: 'full', hr_contracts: 'flag', finance_procurement: 'flag', grants: 'view', grants_resource: 'view', innovations: 'flag', inventory_policy: 'flag', system_security: 'none', shared_reference: 'full' },
     ED: { governance: 'full', hr_contracts: 'full', hr_confidential: 'full', finance_procurement: 'full', grants: 'full', grants_resource: 'full', innovations: 'full', inventory_policy: 'full', system_security: 'view', shared_reference: 'full' },
     COMPANY_ADMIN: { governance: 'view', hr_contracts: 'full', hr_confidential: 'full', finance_procurement: 'none', grants: 'none', grants_resource: 'none', innovations: 'none', inventory_policy: 'full', system_security: 'none', shared_reference: 'full' },
-    SYS_ADMIN: { governance: 'none', hr_contracts: 'none', finance_procurement: 'none', grants: 'none', grants_resource: 'none', innovations: 'none', inventory_policy: 'none', system_security: 'full', shared_reference: 'view' },
+    SYS_ADMIN: { governance: 'none', hr_contracts: 'none', finance_procurement: 'none', grants: 'none', grants_resource: 'none', innovations: 'full', inventory_policy: 'none', system_security: 'full', shared_reference: 'view' },
     FINANCE: { governance: 'none', hr_contracts: 'none', finance_procurement: 'full', grants: 'none', grants_resource: 'none', innovations: 'none', inventory_policy: 'none', system_security: 'none', shared_reference: 'view' },
     GRANT_WRITER: { governance: 'none', hr_contracts: 'none', finance_procurement: 'none', grants: 'full', grants_resource: 'full', innovations: 'none', inventory_policy: 'none', system_security: 'none', shared_reference: 'view' },
     GRANTS_MANAGER: { governance: 'none', hr_contracts: 'none', finance_procurement: 'none', grants: 'full', grants_resource: 'full', innovations: 'none', inventory_policy: 'none', system_security: 'none', shared_reference: 'view' },
     INNOVATOR: { governance: 'none', hr_contracts: 'none', finance_procurement: 'none', grants: 'none', grants_resource: 'none', innovations: 'full', inventory_policy: 'none', system_security: 'none', shared_reference: 'view' },
+    HEAD_OF_INNOVATIONS: { governance: 'none', hr_contracts: 'none', finance_procurement: 'none', grants: 'none', grants_resource: 'none', innovations: 'full', inventory_policy: 'none', system_security: 'none', shared_reference: 'view' },
   };
   return matrix[role]?.[category] ?? 'none';
 }
@@ -71,6 +72,7 @@ const PERSONA_PROFILE: Record<string, { label: string; blurb: string; focus: Doc
   GRANT_WRITER: { label: 'Grant Writer', blurb: 'Proposals, budgets, funder correspondence and the grants resource library for drafting.', focus: ['grants', 'grants_resource'], pinned: ['d9', 'd10', 'd11'] },
   GRANTS_MANAGER: { label: 'Grants Manager', blurb: 'The full proposal pipeline — drafts, budgets, award letters and funder guidelines.', focus: ['grants', 'grants_resource'], pinned: ['d9', 'd12', 'd13'] },
   INNOVATOR: { label: 'Innovator', blurb: 'Feasibility studies, technical specifications, prototypes and research outputs.', focus: ['innovations'], pinned: ['d14', 'd15'] },
+  HEAD_OF_INNOVATIONS: { label: 'Head of Innovations', blurb: 'The innovation team\'s workspace — feasibility studies, technical specifications, prototypes and research outputs.', focus: ['innovations'], pinned: ['d14', 'd15'] },
 };
 
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg', '.zip'];

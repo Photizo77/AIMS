@@ -51,13 +51,13 @@ export function ContractScanViewer({ contract, canManage, onClose, onChanged }: 
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div className="px-5 py-4 bg-aims-navy text-white flex items-center justify-between shrink-0">
+        <div className="px-5 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between shrink-0">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-white uppercase tracking-wider">Scanned Employment Contract</p>
+            <p className="text-[10px] font-bold text-slate-900 uppercase tracking-wider">Scanned Employment Contract</p>
             <h3 className="text-sm font-extrabold truncate">{contract.employeeName} — {contract.type} contract</h3>
-            <p className="text-[11px] text-white">{contract.startDate}{contract.endDate ? ` → ${contract.endDate}` : ' (open-ended)'} · {contract.status}</p>
+            <p className="text-[11px] text-slate-900">{contract.startDate}{contract.endDate ? ` → ${contract.endDate}` : ' (open-ended)'} · {contract.status}</p>
           </div>
-          <button onClick={onClose} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined text-[22px]">close</span></button>
+          <button onClick={onClose} className="text-slate-400 hover:text-[#0F6B3E] shrink-0"><span className="material-symbols-outlined text-[22px]">close</span></button>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">

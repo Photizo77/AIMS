@@ -539,34 +539,34 @@ export function EmployeeOnboardingModal() {
       <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-grad-navy px-6 py-4 text-white shrink-0">
+        <div className="bg-white border-b border-slate-200 px-6 py-4 text-slate-900 shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-white flex items-center gap-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#0F6B3E] flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[14px]">{mode === 'employee' ? 'outbox' : 'lock'}</span>
                 {mode === 'employee' ? 'Confidential — you complete this, we send it to the Company Admin' : 'Confidential — HR / Company Admin entry'}
               </p>
-              <h2 className="text-lg font-extrabold text-white mt-0.5">ARDHI Employee Information Form</h2>
-              <p className="text-xs text-white">
+              <h2 className="text-lg font-extrabold text-slate-900 mt-0.5">ARDHI Employee Information Form</h2>
+              <p className="text-xs font-semibold text-slate-500">
                 {mode === 'employee'
                   ? 'Fill in every section accurately, then send it to the Company Admin for review. Write "N/A" where a field does not apply.'
                   : 'Complete every section accurately — the employee enters the onboarding pipeline on save.'}
               </p>
             </div>
-            <button onClick={() => setOpen(false)} className="text-white hover:text-white shrink-0"><span className="material-symbols-outlined">close</span></button>
+            <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-[#0F6B3E] shrink-0"><span className="material-symbols-outlined">close</span></button>
           </div>
 
           {/* Who is filling this in? */}
           <div className="flex flex-wrap items-center gap-2 mt-3">
-            <div className="flex items-center bg-white/15 rounded-lg p-1">
-              <button onClick={() => setMode('employee')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'employee' ? 'bg-white text-aims-navy' : 'text-white hover:text-white')}>
+            <div className="flex items-center bg-slate-100 rounded-lg p-1">
+              <button onClick={() => setMode('employee')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'employee' ? 'bg-white text-aims-navy' : 'text-slate-900 hover:text-[#0F6B3E]')}>
                 <span className="material-symbols-outlined text-[13px] align-middle mr-1">person</span>Employee fills it in
               </button>
-              <button onClick={() => setMode('admin')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'admin' ? 'bg-white text-aims-navy' : 'text-white hover:text-white')}>
+              <button onClick={() => setMode('admin')} className={cn('px-3 py-1 rounded-md text-[10px] font-bold transition-colors', mode === 'admin' ? 'bg-white text-aims-navy' : 'text-slate-900 hover:text-[#0F6B3E]')}>
                 <span className="material-symbols-outlined text-[13px] align-middle mr-1">badge</span>HR / Admin entry
               </button>
             </div>
-            <button onClick={() => setShowShare((s) => !s)} className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-white/15 hover:bg-white/25 flex items-center gap-1">
+            <button onClick={() => setShowShare((s) => !s)} className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-white/25 flex items-center gap-1">
               <span className="material-symbols-outlined text-[13px]">share</span>Share blank template
             </button>
           </div>

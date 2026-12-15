@@ -90,6 +90,10 @@ function channelAccessFor(role: string): ChannelAccess[] {
       { canPost: true, canModerate: false }, // general
       { canPost: true, canModerate: true },  // innovations
     ],
+    HEAD_OF_INNOVATIONS: [
+      { canPost: true, canModerate: false }, // general
+      { canPost: true, canModerate: true },  // innovations
+    ],
     SYS_ADMIN: [
       { canPost: true, canModerate: false }, // general
       { canPost: true, canModerate: true },  // system

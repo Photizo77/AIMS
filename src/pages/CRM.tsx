@@ -132,12 +132,12 @@ export function CRM() {
       {showForm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setShowForm(false)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 bg-aims-navy rounded-t-xl flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 bg-white border-b border-slate-200 rounded-t-xl flex items-center justify-between shrink-0">
               <div>
-                <h3 className="text-sm font-bold text-white">{editingId ? 'Edit Contact' : 'Add New Contact'}</h3>
-                <p className="text-[11px] text-white">{editingId ? 'Update the relationship record.' : 'Register a donor, partner, government contact, media or vendor.'}</p>
+                <h3 className="text-sm font-bold text-slate-900">{editingId ? 'Edit Contact' : 'Add New Contact'}</h3>
+                <p className="text-[11px] text-slate-900">{editingId ? 'Update the relationship record.' : 'Register a donor, partner, government contact, media or vendor.'}</p>
               </div>
-              <button onClick={() => setShowForm(false)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+              <button onClick={() => setShowForm(false)} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[20px]">close</span></button>
             </div>
             <div className="p-5 space-y-4 overflow-y-auto">
               {/* Section A — type & identification */}

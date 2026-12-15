@@ -53,6 +53,7 @@ function allowedDocCategories(role: string | undefined): Set<DocCategory> {
     GRANT_WRITER: ['grants', 'grants_resource', 'shared_reference'],
     GRANTS_MANAGER: ['grants', 'grants_resource', 'shared_reference'],
     INNOVATOR: ['innovations', 'shared_reference'],
+    HEAD_OF_INNOVATIONS: ['innovations', 'shared_reference'],
   };
   return new Set(matrix[role ?? ''] ?? []);
 }

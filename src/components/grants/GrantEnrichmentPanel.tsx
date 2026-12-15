@@ -63,11 +63,11 @@ export function GrantEnrichmentPanel({ onApply, compact }: GrantEnrichmentPanelP
   return (
     <div className={cn('rounded-xl border border-slate-200 overflow-hidden', compact ? '' : 'shadow-sm')}>
       {/* Header / input */}
-      <div className="bg-grad-navy px-4 py-3 flex items-center justify-between gap-2">
-        <p className="text-xs font-extrabold text-white flex items-center gap-1.5">
+      <div className="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+        <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
           <span className="material-symbols-outlined text-[16px] text-aims-mint">auto_awesome</span>Grant URL Enrichment
         </p>
-        <span className="text-[9px] font-bold uppercase tracking-wide text-white">Strict extraction · no guessing</span>
+        <span className="text-[9px] font-bold uppercase tracking-wide text-[#0F6B3E]">Strict extraction · no guessing</span>
       </div>
       <div className="p-3 space-y-2 bg-white">
         <div className="flex gap-2">

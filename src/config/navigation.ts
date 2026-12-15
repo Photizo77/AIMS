@@ -105,9 +105,22 @@ const INNOVATOR_NAV_ITEMS: NavItem[] = [
   { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['INNOVATOR'] },
 ];
 
+const HEAD_OF_INNOVATIONS_NAV_ITEMS: NavItem[] = [
+  { title: 'Dashboard', href: '/dashboard', icon: 'dashboard', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'Innovations & Tasks', href: '/innovations', icon: 'lightbulb', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'Documents', href: '/documents', icon: 'folder', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'Research', href: '/research', icon: 'science', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'My Attendance', href: '/attendance', icon: 'schedule', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'Calendar', href: '/calendar', icon: 'calendar_month', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'Feed', href: '/feed', icon: 'feed', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'Email', href: '/email', icon: 'mail', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'AI Assistant', href: '/ai-assistant', icon: 'smart_toy', roles: ['HEAD_OF_INNOVATIONS'] },
+  { title: 'My Account', href: '/settings', icon: 'account_circle', roles: ['HEAD_OF_INNOVATIONS'] },
+];
+
 export const NAV_ITEMS: NavItem[] = [
   ...CD_NAV_ITEMS, ...ED_NAV_ITEMS, ...COMPANY_ADMIN_NAV_ITEMS, ...SYS_ADMIN_NAV_ITEMS,
-  ...FINANCE_NAV_ITEMS, ...GRANT_WRITER_NAV_ITEMS, ...INNOVATOR_NAV_ITEMS,
+  ...FINANCE_NAV_ITEMS, ...GRANT_WRITER_NAV_ITEMS, ...INNOVATOR_NAV_ITEMS, ...HEAD_OF_INNOVATIONS_NAV_ITEMS,
 ];
 
 export function getVisibleNavItems(userRole: Role): NavItem[] {
@@ -118,6 +131,7 @@ export function getVisibleNavItems(userRole: Role): NavItem[] {
   if (userRole === 'FINANCE') return FINANCE_NAV_ITEMS;
   if (userRole === 'GRANT_WRITER' || userRole === 'GRANTS_MANAGER') return GRANT_WRITER_NAV_ITEMS;
   if (userRole === 'INNOVATOR') return INNOVATOR_NAV_ITEMS;
+  if (userRole === 'HEAD_OF_INNOVATIONS') return HEAD_OF_INNOVATIONS_NAV_ITEMS;
   return [];
 }
 

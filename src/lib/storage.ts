@@ -30,6 +30,7 @@ export const STORAGE_KEYS = {
   contracts: 'aims_contracts',
   flags: 'aims_flags',
   formSubmissions: 'aims_form_submissions',
+  teamTasks: 'aims_team_tasks',
 } as const;
 
 export function loadJSON<T>(key: string, fallback: T): T {

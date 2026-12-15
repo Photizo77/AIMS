@@ -16,6 +16,7 @@ const ROLE_COLORS: Record<Role, string> = {
   GRANTS_MANAGER: 'bg-cyan-100 text-cyan-700',
   GRANT_WRITER: 'bg-yellow-100 text-yellow-700',
   INNOVATOR: 'bg-orange-100 text-orange-700',
+  HEAD_OF_INNOVATIONS: 'bg-emerald-100 text-emerald-800',
 };
 
 export function RoleManager() {

@@ -14,6 +14,7 @@ import { INNOVATION_STAGES, INNOVATION_STAGE_LABELS, type InnovationProject } fr
 import { cn } from '@/lib/utils';
 import { innovationService, proposalStatus, LIFECYCLE_LABELS } from '@/services/innovationService';
 import { addRequisition } from '@/services/requisitionService';
+import { isInnovationLead } from '@/config/roles';
 import { ProposalModal } from '@/components/innovations/ProposalModal';
 import { ACTIVE_STAFF } from '@/data/roster';
 
@@ -65,15 +66,15 @@ export function ProjectDetail() {
   const isLead = user.name === project.leadName;
   const isContributor = project.contributorNames.includes(user.name);
   // ED has full control on every project; CD remains view-only
-  const canEdit = isLead || isContributor || user.role === 'ED';
+  const canEdit = isLead || isContributor || user.role === 'ED' || isInnovationLead(user.role);
 
   // Proposal lifecycle awareness
   const lifecycle = project.lifecycle;
   const lcStatus = proposalStatus(project);
   const isProposalProject = Boolean(lifecycle);
   const isExecutingStage = !isProposalProject || lcStatus === 'active';
-  const isOwnerOrED = isLead || user.role === 'ED';
-  const canReview = lifecycle?.status === 'review' && (user.role === 'ED' || user.role === 'CD');
+  const isOwnerOrED = isLead || user.role === 'ED' || isInnovationLead(user.role);
+  const canReview = lifecycle?.status === 'review' && (user.role === 'ED' || user.role === 'CD' || isInnovationLead(user.role));
 
   const currentStageIndex = STAGE_ORDER.indexOf(project.stage);
   const nextStage = currentStageIndex >= 0 && currentStageIndex < STAGE_ORDER.length - 1 ? STAGE_ORDER[currentStageIndex + 1] : null;

@@ -47,6 +47,7 @@ const ROLE_OPTIONS: { role: Role; note: string }[] = [
   { role: 'GRANTS_MANAGER', note: 'Approve grants, manage pipeline' },
   { role: 'GRANT_WRITER', note: 'Draft & submit proposals' },
   { role: 'INNOVATOR', note: 'Innovations & tasks module' },
+  { role: 'HEAD_OF_INNOVATIONS', note: 'Leads the innovation team: assigns tasks, reviews proposals, manages projects' },
   { role: 'FINANCE', note: 'Finance, procurement, approvals' },
   { role: 'COMPANY_ADMIN', note: 'People, inventory, daily operations' },
   { role: 'ED', note: 'Organization-wide, final approvals' },
@@ -409,12 +410,12 @@ export function UserManagement() {
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setSelectedUser(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-4 bg-aims-navy text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold">{selectedUser.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}</div>
-                <div><h3 className="text-sm font-bold">{selectedUser.name}</h3><p className="text-[11px] text-white">{selectedUser.userCode} · {selectedUser.position}</p></div>
+                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold">{selectedUser.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}</div>
+                <div><h3 className="text-sm font-bold">{selectedUser.name}</h3><p className="text-[11px] text-slate-900">{selectedUser.userCode} · {selectedUser.position}</p></div>
               </div>
-              <button onClick={() => setSelectedUser(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+              <button onClick={() => setSelectedUser(null)} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[20px]">close</span></button>
             </div>
             <div className="p-5 space-y-3">
               <div className="grid grid-cols-2 gap-3">
@@ -522,12 +523,12 @@ export function UserManagement() {
         return (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setSubmittedById(null)}>
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-              <div className="px-5 py-4 bg-aims-navy text-white flex items-start justify-between gap-3 shrink-0">
+              <div className="px-5 py-4 bg-white border-b border-slate-200 text-slate-900 flex items-start justify-between gap-3 shrink-0">
                 <div>
                   <h3 className="text-sm font-bold">{name || 'Employee submission'}</h3>
-                  <p className="text-[11px] text-white">FORM-HR-02 · Employee Information Form · submitted by the employee</p>
+                  <p className="text-[11px] text-slate-900">FORM-HR-02 · Employee Information Form · submitted by the employee</p>
                 </div>
-                <button onClick={() => setSubmittedById(null)} className="text-white hover:text-white"><span className="material-symbols-outlined text-[20px]">close</span></button>
+                <button onClick={() => setSubmittedById(null)} className="text-slate-400 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[20px]">close</span></button>
               </div>
               <div className="p-5 overflow-y-auto">
                 <table className="w-full text-xs">

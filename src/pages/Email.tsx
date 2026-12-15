@@ -369,9 +369,9 @@ export function EmailPage() {
         <div className="fixed inset-0 z-50 bg-black/20 backdrop-blur-[1px] flex items-end justify-center sm:items-center">
           <div className="bg-white rounded-t-xl sm:rounded-xl shadow-2xl w-full sm:max-w-2xl sm:mx-4 flex flex-col max-h-[90vh] sm:max-h-[80vh] animate-in slide-in-from-bottom-4 duration-200">
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 bg-aims-navy rounded-t-xl">
-              <h3 className="text-sm font-bold text-white">New Message</h3>
-              <button onClick={() => setShowComposer(false)} className="p-1 rounded hover:bg-white/20 text-white hover:text-white"><span className="material-symbols-outlined text-[18px]">close</span></button>
+            <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 rounded-t-xl">
+              <h3 className="text-sm font-bold text-slate-900">New Message</h3>
+              <button onClick={() => setShowComposer(false)} className="p-1 rounded hover:bg-slate-100 text-slate-900 hover:text-[#0F6B3E]"><span className="material-symbols-outlined text-[18px]">close</span></button>
             </div>
 
             {/* Fields */}

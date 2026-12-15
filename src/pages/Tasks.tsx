@@ -13,6 +13,7 @@ import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
 import { CHIP, ACCENT, type ColorKey } from '@/lib/uiTheme';
 import { INNOVATION_STAGES, INNOVATION_STAGE_LABELS, type InnovationProject } from '@/types';
+import { isInnovationLead } from '@/config/roles';
 import { innovationService, isExecutingProject, LIFECYCLE_LABELS } from '@/services/innovationService';
 import { getAllRequisitions } from '@/services/requisitionService';
 import { stageTransitionConfidence, type AiInsight } from '@/lib/aiEngine';
@@ -58,7 +59,7 @@ export function Tasks() {
   useEffect(() => {
     if (highlightReview) {
       // CD/ED reviewing from a notification must see every pending proposal
-      if (user && ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN'].includes(user.role)) setScope('all');
+      if (user && ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN', 'HEAD_OF_INNOVATIONS'].includes(user.role)) setScope('all');
       const el = document.getElementById('proposal-section');
       if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
     }
@@ -66,7 +67,7 @@ export function Tasks() {
   }, [highlightReview]);
 
   // Executing pipeline for the advanced filter (computed before the sign-in guard: hooks must run every render)
-  const seesAll = Boolean(user && ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN'].includes(user.role));
+  const seesAll = Boolean(user && ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN', 'HEAD_OF_INNOVATIONS'].includes(user.role));
   const projectPool = user
     ? (scope === 'all' && seesAll ? innovationService.getAllProjects() : innovationService.getMyProjects(user.name)).filter(isExecutingProject)
     : [];
@@ -85,7 +86,7 @@ export function Tasks() {
 
   if (!user) return <div className="p-8 text-center text-slate-500">Loading…</div>;
 
-  const canSeeAll = ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN'].includes(user.role);
+  const canSeeAll = ['CD', 'ED', 'COMPANY_ADMIN', 'SYS_ADMIN', 'HEAD_OF_INNOVATIONS'].includes(user.role);
 
   const allProjects = innovationService.getAllProjects();
   const myProjectsAll = innovationService.getMyProjects(user.name);
@@ -223,7 +224,7 @@ export function Tasks() {
                 const lc = p.lifecycle;
                 const status = lc?.status ?? 'draft';
                 const isReviewer = canSeeAll && status === 'review';
-                const isOwner = p.leadName === user.name || user.role === 'ED';
+                const isOwner = p.leadName === user.name || user.role === 'ED' || isInnovationLead(user.role);
                 const expanded = expandedReview[p.id] || (highlightReview && status === 'review');
                 const total = (lc?.budgetLines ?? []).reduce((s, l) => s + l.amount, 0);
                 return (

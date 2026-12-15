@@ -14,7 +14,8 @@ export type Role =
   | 'FINANCE'
   | 'GRANTS_MANAGER'
   | 'GRANT_WRITER'
-  | 'INNOVATOR';
+  | 'INNOVATOR'
+  | 'HEAD_OF_INNOVATIONS';
 
 export interface User {
   id: string;

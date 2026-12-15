@@ -197,6 +197,12 @@ export function apiListUsers(): Promise<ApiResult<ApiUser[]>> {
   return apiRequest<ApiUser[]>('/admin/users', { auth: true });
 }
 
+export interface TeamMember { id: string; name: string; email: string; role: Role; department: string | null }
+/** Active innovators and heads of innovations (for task allocation). */
+export function apiInnovationTeam(): Promise<ApiResult<TeamMember[]>> {
+  return apiRequest<TeamMember[]>('/admin/team/innovations', { auth: true });
+}
+
 /** Activate or disable an account on the server. */
 export function apiSetUserStatus(id: string, status: 'active' | 'inactive'): Promise<ApiResult<{ user: ApiUser }>> {
   return apiRequest<{ user: ApiUser }>(`/admin/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', auth: true, body: { status } });
