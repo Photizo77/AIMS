@@ -126,9 +126,10 @@ function buildInsights(scope: InsightScope): AiInsight[] {
   return out.filter(Boolean).slice(0, COMPACT_LIMIT);
 }
 
-export function DashboardAiInsights({ scope, title }: { scope: InsightScope; title?: string }) {
+export function DashboardAiInsights({ scope, title, onlyAttention = false }: { scope: InsightScope; title?: string; onlyAttention?: boolean }) {
   useLiveData(); // re-derive the insight set whenever any AIMS store changes
-  const insights = buildInsights(scope);
+  // onlyAttention: hide "all clear" notes so the strip appears only when something needs action
+  const insights = buildInsights(scope).filter((i) => !onlyAttention || i.severity !== 'success');
   if (insights.length === 0) return null;
   return <AIPanel compact title={title ?? 'AI Insights'} insights={insights} />;
 }

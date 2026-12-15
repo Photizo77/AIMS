@@ -724,96 +724,85 @@ function EDDashboard() {
 function AdminDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { showToast } = useNotifications();
   useLiveData();
   if (!user) return null;
 
   const go = (path: string, tab?: string) => navigate(path, { state: tab ? { tab } : undefined });
 
-  // ── LIVE values only — every card reads its store, 0 when nothing is on file ──
+  // ── LIVE values only — every visual reads its store, empty until data exists ──
   const pipeline = userOpsGet.onboardees();
-  const openHires = pipeline.filter((o) => o.steps.some((s) => !s.done));
+  const openHires = pipeline.filter((o) => o.steps.some((st) => !st.done));
   const pendingForms = listPendingSubmissions().length;
-  const contracts = contractGet();
-  const renewals = contracts.filter((c) => c.status === 'expiring' || c.status === 'expired');
-  const openAnomalies = attendanceGet.anomalies().filter((a) => !a.resolved).length;
-  const leavePending = leaveGet.pending().length;
-  const presence = attendanceGet.presence();
-  const presentToday = presence.filter((p) => p.mode === 'physical' || p.mode === 'remote').length;
+  const renewals = contractGet().filter((c) => c.status === 'expiring' || c.status === 'expired');
+  const openAnomalies = attendanceGet.anomalies().filter((x) => !x.resolved);
+  const leavePending = leaveGet.pending();
   const directory = getDirectoryEntries();
-  const headcount = ACTIVE_STAFF.length + directory.length;
-  const departments = new Set([...ACTIVE_STAFF.map((s) => s.department), ...directory.map((d) => d.department)]).size;
-  const hiredLogins = userOpsGet.users().filter((u) => u.provisioned).length;
-  const mfaEnabled = userOpsGet.users().filter((u) => u.mfaEnabled).length;
+  const people = [...ACTIVE_STAFF.map((st) => ({ name: st.name, department: st.department })), ...directory.map((d) => ({ name: d.name, department: d.department }))];
 
-  const atAGlance = [
-    { key: 'onboarding', label: 'Pending Onboarding', value: String(openHires.length), icon: 'person_add', color: 'orange' as ColorKey, onClick: () => go('/user-management', 'onboarding') },
-    { key: 'submitted', label: 'Forms To Verify', value: String(pendingForms), icon: 'inbox', color: 'navy' as ColorKey, onClick: () => go('/user-management', 'onboarding') },
-    { key: 'contracts', label: 'Contracts Expiring', value: String(renewals.length), icon: 'description', color: 'green' as ColorKey, onClick: () => go('/hr', 'contracts') },
-    { key: 'anomalies', label: 'Attendance Anomalies', value: String(openAnomalies), icon: 'warning', color: 'red' as ColorKey, onClick: () => go('/attendance', 'anomalies') },
+  // Onboarding funnel: everyone in the pipeline, by how far they have got
+  const stepDone = (id: string) => pipeline.filter((o) => o.steps.find((st) => st.id === id)?.done).length;
+  const funnel = [
+    { label: 'In onboarding', count: pipeline.length },
+    { label: 'Account provisioned', count: stepDone('s1') },
+    { label: 'Role assigned', count: stepDone('s2') },
+    { label: 'Credentials issued', count: stepDone('s3') },
+    { label: 'Equipment issued', count: stepDone('s4') },
   ];
+  const byDept = Object.entries(people.reduce<Record<string, number>>((m, p) => { const k = p.department || 'Unassigned'; m[k] = (m[k] ?? 0) + 1; return m; }, {}))
+    .map(([label, value]) => ({ label, value })).sort((x, y) => y.value - x.value);
+  const checkIns = attendanceGet.history().filter((h) => h.checkIn && /^\d{1,2}:\d{2}/.test(h.checkIn)).map((h) => ({ date: h.date, time: h.checkIn }));
 
-  const summaryStats = [
-    { label: 'Total Staff', value: String(headcount), icon: 'group', sub: headcount === 0 ? 'no employees on file yet' : `across ${departments} department(s)` },
-    { label: 'Logins Issued', value: String(hiredLogins), icon: 'key', sub: mfaEnabled > 0 ? `${mfaEnabled} with 2FA enabled` : 'provisioned through onboarding' },
-    { label: 'Leave Requests Pending', value: String(leavePending), icon: 'event_available', sub: leavePending === 0 ? 'nothing awaiting a decision' : 'awaiting approval' },
-    { label: 'Present Today', value: presence.length === 0 ? '—' : `${presentToday}/${headcount}`, icon: 'verified_user', sub: presence.length === 0 ? 'no check-ins recorded yet' : 'live from the attendance register' },
-  ];
-
-  const quickActions = [
-    { label: 'View Pending Onboarding', icon: 'person_add', onClick: () => go('/user-management', 'onboarding') },
-    { label: 'Review Expiring Contracts', icon: 'description', onClick: () => go('/hr', 'contracts') },
-    { label: 'Check Attendance Anomalies', icon: 'warning', onClick: () => go('/attendance', 'anomalies') },
-    { label: 'Manage Open Tickets', icon: 'support_agent', onClick: () => showToast({ title: 'Ticket System', message: 'The ticketing module is planned as a future module.', type: 'info' }) },
+  const attention = [
+    ...openHires.map((o) => ({ key: `ob-${o.id}`, title: o.name, sub: `Onboarding · ${o.steps.filter((st) => st.done).length}/${o.steps.length} steps done`, onClick: () => go('/user-management', 'onboarding') })),
+    ...renewals.map((c) => ({ key: `ct-${c.id}`, title: c.employeeName ?? 'Contract', sub: `Contract ${c.status}`, onClick: () => go('/hr', 'contracts') })),
+    ...leavePending.map((l) => ({ key: `lv-${l.id}`, title: l.name ?? 'Leave request', sub: 'Leave waiting for a decision', onClick: () => go('/hr', 'leave') })),
+    ...openAnomalies.map((x) => ({ key: `an-${x.id}`, title: x.name ?? 'Attendance', sub: 'Attendance anomaly', onClick: () => go('/attendance', 'anomalies') })),
   ];
 
   return (
     <div className="space-y-6">
-      <PageHero title="Admin Dashboard" subtitle="People, payroll, inventory and account provisioning" icon="admin_panel_settings" />
-      {/* At a Glance strip — stat cards lead the page (no hero banner) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {atAGlance.map((s) => (
-          <button key={s.key} onClick={s.onClick} className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm text-left hover:shadow-md transition-shadow group', s.color === 'red' ? 'border-t-red-500' : s.color === 'orange' ? 'border-t-aims-orange' : s.color === 'green' ? 'border-t-aims-green' : 'border-t-aims-navy')}>
-            <div className="flex items-center justify-between mb-2">
-              <span className={cn('w-9 h-9 rounded-lg flex items-center justify-center', s.color === 'red' ? 'bg-red-50 text-red-500' : s.color === 'orange' ? 'bg-aims-orange/10 text-aims-orange' : s.color === 'green' ? 'bg-aims-green/10 text-aims-green' : 'bg-aims-navy/10 text-aims-navy')}>
-                <span className="material-symbols-outlined text-[20px]">{s.icon}</span>
-              </span>
-              <span className="material-symbols-outlined text-slate-300 group-hover:text-aims-navy transition-colors text-[18px]">open_in_new</span>
-            </div>
-            <p className="text-2xl font-extrabold text-slate-900 tracking-tight">{s.value}</p>
-            <p className="text-xs font-bold text-slate-600 mt-0.5">{s.label}</p>
-          </button>
-        ))}
+      <PageHero title="Admin Dashboard" subtitle="People, onboarding, contracts and attendance" icon="admin_panel_settings" />
+
+      <KpiTiles tiles={[
+        { label: 'Pending onboarding', value: openHires.length, sub: openHires.length ? 'hires still in progress' : 'pipeline is clear', icon: 'person_add', onClick: () => go('/user-management', 'onboarding') },
+        { label: 'Forms to verify', value: pendingForms, sub: pendingForms ? 'employee forms waiting' : 'nothing waiting', icon: 'inbox', onClick: () => go('/user-management', 'onboarding') },
+        { label: 'Contracts expiring', value: renewals.length, sub: renewals.length ? 'renew or close out' : 'all current', icon: 'description', onClick: () => go('/hr', 'contracts') },
+        { label: 'Leave waiting', value: leavePending.length, sub: leavePending.length ? 'needs a decision' : 'nothing waiting', icon: 'event_available', onClick: () => go('/hr', 'leave') },
+      ]} />
+
+      <DashboardAiInsights scope="admin" title="Needs a look" onlyAttention />
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <VisualCard className="lg:col-span-3" title="Onboarding pipeline" subtitle="New hires by how far they've got" action={<GreenPill onClick={() => go('/user-management', 'onboarding')}>Open onboarding</GreenPill>}>
+          {pipeline.length === 0
+            ? <p className="text-xs font-semibold text-slate-400 py-8 text-center">New hires appear here once you start onboarding them.</p>
+            : <FunnelChart stages={funnel} onStage={() => go('/user-management', 'onboarding')} />}
+        </VisualCard>
+        <VisualCard className="lg:col-span-2" title="Headcount" subtitle="Staff by department">
+          <GreenDonut slices={byDept} centerLabel="staff" empty="Staff appear here once they're on file." />
+        </VisualCard>
       </div>
 
-      {/* Summary statistics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {summaryStats.map((s) => (
-          <div key={s.label} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="material-symbols-outlined text-aims-green text-[20px]">{s.icon}</span>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{s.label}</p>
-            </div>
-            <p className="text-2xl font-extrabold text-slate-900 tracking-tight">{s.value}</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">{s.sub}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* AI insight strip — compact, immediately after the stats */}
-      <DashboardAiInsights scope="admin" title="AI Insights — People & Admin" />
-
-      {/* Quick action links */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <h3 className="text-sm font-extrabold text-slate-900 mb-4">Quick Actions</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {quickActions.map((a) => (
-            <button key={a.label} onClick={a.onClick} className="flex items-center gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-100 hover:border-aims-navy/30 hover:bg-aims-navy/5 transition-colors text-left">
-              <span className="w-9 h-9 rounded-lg bg-aims-navy/10 flex items-center justify-center shrink-0"><span className="material-symbols-outlined text-aims-navy text-[20px]">{a.icon}</span></span>
-              <span className="text-xs font-bold text-slate-700">{a.label}</span>
-            </button>
-          ))}
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VisualCard title="Check-in pattern" subtitle="When staff check in, by weekday and hour" action={<GreenPill onClick={() => go('/attendance')}>Attendance</GreenPill>}>
+          <CheckInHeatmap checkIns={checkIns} empty="The pattern builds up as staff check in." />
+        </VisualCard>
+        <VisualCard title="Needs your attention" subtitle="Hires, contracts, leave and attendance">
+          {attention.length === 0 ? (
+            <p className="text-xs font-semibold text-slate-400 py-8 text-center">Nothing waiting on you right now.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {attention.slice(0, 8).map((it) => (
+                <li key={it.key}>
+                  <button onClick={it.onClick} className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 rounded-lg px-2 -mx-2">
+                    <span className="min-w-0"><span className="block text-sm font-bold text-slate-900 truncate">{it.title}</span><span className="block text-[11px] font-semibold text-slate-500">{it.sub}</span></span>
+                    <span className="material-symbols-outlined text-[18px] text-slate-300">chevron_right</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </VisualCard>
       </div>
     </div>
   );
