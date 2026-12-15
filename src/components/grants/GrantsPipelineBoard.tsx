@@ -6,12 +6,14 @@ import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
 import { CHIP, ACCENT } from '@/lib/uiTheme';
 import { KanbanCard, KanbanColumnBody, KanbanColumnHeader } from '@/components/ui/KanbanBoard';
-import { GRANT_STAGES, formatCurrency, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
+import { GRANT_STAGES, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
 import { grantService } from '@/services/grantService';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
+import { formatMoney, grantMoney, sumGrants, useDisplayCurrency } from '@/lib/currency';
 
 
 export function GrantsPipelineBoard() {
+  const [cur] = useDisplayCurrency();
   const { user } = useAuth();
   const { showToast, addNotification } = useNotifications();
   const navigate = useNavigate();
@@ -35,13 +37,15 @@ export function GrantsPipelineBoard() {
   if (!user) return null;
   const canExpressInterest = user.role === 'GRANT_WRITER' || user.role === 'GRANTS_MANAGER';
 
-  const totalSecured = grants.filter((g) => g.stage === 'awarded').reduce((s, g) => s + (g.amountAwarded ?? 0), 0);
+  const totalSecured = sumGrants(grants.filter((g) => g.stage === 'awarded'), 'awarded', cur);
   const activeGrants = grants.filter((g) => !['awarded', 'declined'].includes(g.stage));
-  const totalPipeline = activeGrants.reduce((s, g) => s + g.amountRequested, 0);
-  const awardedCount = grants.filter((g) => g.stage === 'awarded').length;
-  const decidedCount = grants.filter((g) => ['awarded', 'declined'].includes(g.stage)).length;
+  const totalPipeline = sumGrants(activeGrants, 'requested', cur);
+  // Win rate is all-time (it includes grants now in history), matching the AI notes
+  const allTime = grantService.getAllGrants();
+  const awardedCount = allTime.filter((g) => g.stage === 'awarded').length;
+  const decidedCount = allTime.filter((g) => ['awarded', 'declined'].includes(g.stage)).length;
   const winRate = decidedCount > 0 ? Math.round((awardedCount / decidedCount) * 100) : 0;
-  const unassignedCount = grants.filter((g) => !g.handler || g.handler === 'Unassigned').length;
+  const unassignedCount = activeGrants.filter((g) => !g.handler || g.handler === 'Unassigned').length;
 
   const getDeadlineColor = (days: number) => days <= 7 ? 'text-red-500 bg-red-50 border-red-200' : days <= 30 ? 'text-aims-orange bg-aims-orange/10 border-aims-orange/20' : 'text-slate-500 bg-slate-50 border-slate-200';
 
@@ -64,10 +68,10 @@ export function GrantsPipelineBoard() {
     <div className="space-y-4">
       {/* Aggregate KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.green)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Secured</p><p className="text-xl font-extrabold text-slate-900 mt-1">{formatCurrency(totalSecured)}</p><p className="text-[10px] text-slate-400 mt-0.5">{awardedCount} awarded</p></div>
-        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.navy)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pipeline Value</p><p className="text-xl font-extrabold text-slate-900 mt-1">{formatCurrency(totalPipeline)}</p><p className="text-[10px] text-slate-400 mt-0.5">{activeGrants.length} active proposals</p></div>
-        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.orange)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Win Rate</p><p className="text-xl font-extrabold text-slate-900 mt-1">{winRate}%</p><p className="text-[10px] text-slate-400 mt-0.5">{decidedCount} decided</p></div>
-        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.red)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unassigned</p><p className="text-xl font-extrabold text-slate-900 mt-1">{unassignedCount}</p><p className="text-[10px] text-slate-400 mt-0.5">awaiting a handler</p></div>
+        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.green)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Secured</p><p className="text-xl font-extrabold text-slate-900 mt-1">{formatMoney(totalSecured, cur)}</p><p className="text-[10px] text-slate-400 mt-0.5">{awardedCount} awarded</p></div>
+        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.navy)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pipeline Value</p><p className="text-xl font-extrabold text-slate-900 mt-1">{formatMoney(totalPipeline, cur)}</p><p className="text-[10px] text-slate-400 mt-0.5">{activeGrants.length} active proposals</p></div>
+        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.orange)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Win Rate</p><p className="text-xl font-extrabold text-slate-900 mt-1">{winRate}%</p><p className="text-[10px] text-slate-400 mt-0.5">{decidedCount} decided, all time</p></div>
+        <div className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm', ACCENT.red)}><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unassigned</p><p className="text-xl font-extrabold text-slate-900 mt-1">{unassignedCount}</p><p className="text-[10px] text-slate-400 mt-0.5">open grants with no handler</p></div>
       </div>
 
       {/* Toggle + Search */}
@@ -100,7 +104,7 @@ export function GrantsPipelineBoard() {
                         <div className="mt-auto">
                           <div className="mb-2"><div className="flex justify-between text-[10px] mb-0.5"><span className="font-semibold text-slate-500">Progress</span><span className="font-bold text-slate-900">{progress}%</span></div><div className="w-full bg-slate-100 rounded-full h-1.5"><div className="h-1.5 rounded-full bg-aims-green" style={{ width: `${progress}%` }} /></div></div>
                           <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[10px] font-bold text-slate-700">{formatCurrency(g.amountRequested)}</span>
+                            <span className="text-[10px] font-bold text-slate-700">{grantMoney(g, 'requested', cur) ?? '—'}</span>
                             <div className="flex items-center gap-1.5">
                               <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded border', getDeadlineColor(days))}>{days}d left</span>
                               {unassigned && canExpressInterest && (
@@ -139,7 +143,7 @@ export function GrantsPipelineBoard() {
                     <td className="py-2.5"><span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-aims-navy/10 text-aims-navy uppercase">{g.pillar}</span></td>
                     <td className="py-2.5 text-slate-600 text-xs">{g.handler}</td>
                     <td className="py-2.5"><span className={cn('inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide', CHIP[stageColor])}>{g.stage.replace('_', ' ')}</span></td>
-                    <td className="py-2.5 text-xs font-bold text-slate-900">{formatCurrency(g.amountRequested)}</td>
+                    <td className="py-2.5 text-xs font-bold text-slate-900">{grantMoney(g, 'requested', cur) ?? '—'}</td>
                     <td className="py-2.5"><div className="flex items-center gap-2"><div className="w-14 bg-slate-100 rounded-full h-1.5"><div className="h-1.5 rounded-full bg-aims-green" style={{ width: `${progress}%` }} /></div><span className="text-[10px] font-bold text-slate-700">{progress}%</span></div></td>
                     <td className="py-2.5"><span className={cn('text-[10px] font-bold px-2 py-0.5 rounded border', getDeadlineColor(days))}>{days}d</span></td>
                     <td className="py-2.5 text-right">

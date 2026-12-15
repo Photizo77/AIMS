@@ -161,6 +161,7 @@ export const grantService = {
     description?: string;
     deadline: string;
     amountRequested: number;
+    currency?: 'USD' | 'EUR' | 'UGX';
     /** Who the grant starts with — assign to self or leave 'Unassigned' for the team to pick up */
     handler: string;
     createdBy: string;
@@ -176,6 +177,7 @@ export const grantService = {
       stage: 'identified',
       deadline: input.deadline,
       amountRequested: input.amountRequested || 0,
+      currency: input.currency,
       description: input.description?.trim() || undefined,
       milestones: [],
       activity: [{ id: nextId('a'), actor: input.createdBy, action: `Added a new grant opportunity to the shared pipeline (${input.funder.trim()})`, timestamp: now }],
@@ -214,6 +216,18 @@ export const grantService = {
     if (!g || (g.handler && g.handler !== 'Unassigned')) return g;
     g.handler = userName;
     addActivity(g, userName, `Expressed interest — auto-assigned as handler for this grant`);
+    saveGrants();
+    return g;
+  },
+
+  /** ASSIGN — a grants lead (the ED, or a Grants Manager) gives a grant to a writer */
+  assignHandler: (grantId: string, handler: string, actor: string): GrantRecord | undefined => {
+    const g = grants.find((x) => x.id === grantId);
+    if (!g || g.handler === handler) return g;
+    const from = g.handler && g.handler !== 'Unassigned' ? g.handler : null;
+    g.handler = handler;
+    g.contributors = g.contributors.filter((c) => c !== handler);
+    addActivity(g, actor, from ? `Reassigned the grant from ${from} to ${handler}` : `Assigned the grant to ${handler}`);
     saveGrants();
     return g;
   },

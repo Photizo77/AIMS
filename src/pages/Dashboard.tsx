@@ -16,7 +16,6 @@ import { displayTitle } from '@/config/roles';
 import { ExecutiveBrief } from '@/components/ai/ExecutiveBrief';
 import { useNotifications } from '@/context/NotificationContext';
 import { PayslipReviewPanel } from '@/components/admin/PayslipReviewPanel';
-import { GrantsPipelineBoard } from '@/components/grants/GrantsPipelineBoard';
 import { GrantReviewQueue } from '@/components/grants/GrantReviewQueue';
 import { FinanceEditApprovals } from '@/components/finance/FinanceEditApprovals';
 import { openGrantsAssistant } from '@/components/grants/GrantsAssistant';
@@ -37,6 +36,8 @@ import { GRANT_STAGES, daysUntil } from '@/data/grants';
 import { KpiTiles, VisualCard, GreenPill, FunnelChart, GreenDonut, GreenBars, CheckInHeatmap } from '@/components/dashboard/ExecVisuals';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 import { InnovationLeadPanel } from '@/components/innovations/InnovationLeadPanel';
+import { GrantsLeadPanel } from '@/components/grants/GrantsLeadPanel';
+import { CurrencySelect, formatMoney, grantMoney, sumGrants, useDisplayCurrency } from '@/lib/currency';
 import { MyTeamTasks } from '@/components/innovations/MyTeamTasks';
 
 
@@ -272,6 +273,7 @@ export function Dashboard() {
 function CDDashboard() {
   useLiveData(); // every stored value below re-renders on any AIMS write
   const navigate = useNavigate();
+  const [cdCur] = useDisplayCurrency();
 
   // ── LIVE aggregates — real stores only, zero until you enter data ──
   const usd = (n: number) => (n >= 1000000 ? `$${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `$${(n / 1000).toFixed(0)}K` : `$${n}`);
@@ -295,8 +297,6 @@ function CDDashboard() {
   const finNet = finIncome - finExpense;
   const allGrants = grantService.getAllGrants();
   const openGrants = allGrants.filter((g) => g.stage !== 'declined');
-  const securedValue = openGrants.filter((g) => g.stage === 'awarded').reduce((s, g) => s + (g.amountAwarded ?? g.amountRequested ?? 0), 0);
-  const pipelineValue = openGrants.filter((g) => g.stage !== 'awarded').reduce((s, g) => s + (g.amountRequested ?? 0), 0);
   const grantsDue7d = openGrants.filter((g) => g.stage !== 'awarded' && daysUntil(g.deadline) <= 7 && daysUntil(g.deadline) >= 0).length;
   const awardedCount = openGrants.filter((g) => g.stage === 'awarded').length;
   const winRate = awardedCount > 0 ? Math.round((awardedCount / Math.max(1, openGrants.length)) * 100) : null;
@@ -321,9 +321,11 @@ function CDDashboard() {
   });
   const cdFunnel = GRANT_STAGES.filter((st) => st.key !== 'declined').map((st) => {
     const inStage = grantService.getCurrentGrants().filter((g) => g.stage === st.key);
-    const total = inStage.reduce((sum, g) => sum + (g.amountRequested ?? 0), 0);
-    return { label: st.label, count: inStage.length, detail: total > 0 ? ugx(total) : undefined };
+    const total = sumGrants(inStage, st.key === 'awarded' ? 'awarded' : 'requested', cdCur);
+    return { label: st.label, count: inStage.length, detail: total > 0 ? formatMoney(total, cdCur) : undefined };
   });
+  const cdSecured = sumGrants(openGrants.filter((g) => g.stage === 'awarded'), 'awarded', cdCur);
+  const cdPipeline = sumGrants(openGrants.filter((g) => g.stage !== 'awarded'), 'requested', cdCur);
   const cdBudgetUse = financeService.getBudgets().map((b) => ({ label: b.dept, value: b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0, display: `${b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0}%` }));
   const cdCheckIns = attendanceGet.history().filter((h) => h.checkIn && /^\d{1,2}:\d{2}/.test(h.checkIn)).map((h) => ({ date: h.date, time: h.checkIn }));
   const projectsByStage = Object.entries(execProjects.reduce<Record<string, number>>((acc, p) => { acc[p.stage] = (acc[p.stage] ?? 0) + 1; return acc; }, {})).map(([label, value]) => ({ label, value }));
@@ -332,13 +334,13 @@ function CDDashboard() {
       <PageHero title="Country Director Dashboard" subtitle="Strategic oversight & governance — view everything, flag for the ED, approve nothing" icon="dashboard" />
       <KpiTiles tiles={[
         { label: 'Present today', value: `${presentToday}/${headcount}`, sub: `${remoteToday} remote · ${lateToday} late · ${onLeaveToday} on leave`, icon: 'groups', onClick: () => navigate('/attendance') },
-        { label: 'Secured funding', value: ugx(securedValue), sub: `${ugx(pipelineValue)} in pipeline`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
+        { label: 'Secured funding', value: formatMoney(cdSecured, cdCur), sub: `${formatMoney(cdPipeline, cdCur)} in pipeline`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
         { label: 'Requisitions in flight', value: queueReqs.length, sub: 'with ED or awaiting Finance', icon: 'receipt_long', onClick: () => navigate('/approvals?view=readonly') },
         { label: 'Open flags', value: flagService.getOpenFlags().length, sub: 'Raise a new flag', icon: 'flag', onClick: () => openFlagForED({ recordLabel: 'General — Country Director Review', sourceModule: 'dashboard' }) },
       ]} />
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <VisualCard className="lg:col-span-3" title="Grant pipeline" subtitle={`Live grants by stage${grantsDue7d > 0 ? ` · ${grantsDue7d} due within 7 days` : ''}${winRate !== null ? ` · ${winRate}% win rate` : ''}`} action={<GreenPill onClick={() => navigate('/grants')}>Open grants</GreenPill>}>
+        <VisualCard className="lg:col-span-3" title="Grant pipeline" subtitle={`Live grants by stage${grantsDue7d > 0 ? ` · ${grantsDue7d} due within 7 days` : ''}${winRate !== null ? ` · ${winRate}% win rate` : ''}`} action={<CurrencySelect />}>
           <FunnelChart stages={cdFunnel} onStage={() => navigate('/grants')} />
         </VisualCard>
         <VisualCard className="lg:col-span-2" title="Staff today" subtitle="Where the team is right now">
@@ -433,6 +435,7 @@ function EDDashboard() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
   const navigate = useNavigate();
+  const [edCur] = useDisplayCurrency();
   const [expandedApproval, setExpandedApproval] = useState<string | null>(null);
 
   // Live requisition queue — decisions below really update the store.
@@ -482,14 +485,8 @@ function EDDashboard() {
   const attendanceTodayAll = edAttRows.filter((a) => a.status !== 'absent'); // table shows actual check-ins only — absent staff stay counted in the chart above
 
   // ── Visual data ──
-  const ugxShort = (n: number) => (n >= 1e9 ? `UGX ${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `UGX ${Math.round(n / 1e6)}M` : `UGX ${n.toLocaleString()}`);
   const liveGrants = grantService.getCurrentGrants();
-  const funnelStages = GRANT_STAGES.filter((st) => st.key !== 'declined').map((st) => {
-    const inStage = liveGrants.filter((g) => g.stage === st.key);
-    const total = inStage.reduce((sum, g) => sum + (g.amountRequested ?? 0), 0);
-    return { label: st.label, count: inStage.length, detail: total > 0 ? ugxShort(total) : undefined };
-  });
-  const pipelineValue = liveGrants.filter((g) => g.stage !== 'awarded' && g.stage !== 'declined').reduce((sum, g) => sum + (g.amountRequested ?? 0), 0);
+  const pipelineValue = sumGrants(liveGrants.filter((g) => g.stage !== 'awarded' && g.stage !== 'declined'), 'requested', edCur);
   const queueByDept = Object.entries(edQueue.reduce<Record<string, number>>((acc, r) => { acc[r.dept] = (acc[r.dept] ?? 0) + 1; return acc; }, {}))
     .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   const budgetUse = financeService.getBudgets().map((b) => ({ label: b.dept, value: b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0, display: `${b.budget > 0 ? Math.round((b.actual / b.budget) * 100) : 0}%` }));
@@ -537,21 +534,19 @@ function EDDashboard() {
       <PageHero title="Executive Director Dashboard" subtitle="Operational execution & team leadership — sole approval authority" icon="dashboard" />
       <KpiTiles tiles={[
         { label: 'Awaiting your decision', value: edQueue.length, sub: `${edQueue.filter((r) => r.daysInStatus >= 5).length} overdue`, icon: 'gavel', onClick: () => navigate('/approvals') },
-        { label: 'Grant pipeline', value: pipelineValue > 0 ? ugxShort(pipelineValue) : 'UGX 0', sub: `${edGrantsDue7} due in 7 days`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
+        { label: 'Grant pipeline', value: formatMoney(pipelineValue, edCur), sub: `${edGrantsDue7} due in 7 days`, icon: 'volunteer_activism', onClick: () => navigate('/grants') },
         { label: 'Present today', value: `${attPresentCount}/${edRoster}`, sub: `${attLateCount} late · ${attLeaveCount} on leave`, icon: 'groups', onClick: () => navigate('/attendance') },
         { label: 'CD flags', value: flagService.getOpenFlags().length, sub: 'priority interrupts', icon: 'flag', onClick: () => navigate('/approvals') },
       ]} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <VisualCard className="lg:col-span-3" title="Grant pipeline" subtitle="Live grants by stage" action={<GreenPill onClick={() => navigate('/grants')}>Open grants</GreenPill>}>
-          <FunnelChart stages={funnelStages} onStage={() => navigate('/grants')} />
-        </VisualCard>
-        <VisualCard className="lg:col-span-2" title="Decision queue" subtitle="Requisitions waiting, by department">
+      <Section title="Grants — you lead the team" subtitle="Assign grants to writers or yourself; writers can also claim open ones. Drafts come straight to you.">
+        <GrantsLeadPanel showTiles={false} />
+      </Section>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <VisualCard title="Decision queue" subtitle="Requisitions waiting, by department">
           <GreenDonut slices={queueByDept} centerLabel="waiting" empty="Nothing is waiting for your decision." />
         </VisualCard>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <VisualCard title="Budget use by department" subtitle="Share of each budget spent so far" action={<GreenPill onClick={() => navigate('/finance')}>Finance</GreenPill>}>
           <GreenBars data={budgetUse} empty="Budgets appear here once Finance records them." />
         </VisualCard>
@@ -1046,57 +1041,105 @@ function FinanceDashboard() {
 }
 
 function GrantDashboard() {
-  const grants = grantService.getCurrentGrants();
-  const unassigned = grants.filter((g) => !g.handler || g.handler === 'Unassigned').length;
-  const active = grants.filter((g) => !['awarded', 'declined'].includes(g.stage)).length;
-  const pipelineTotal = grants.filter((g) => !['awarded', 'declined'].includes(g.stage)).reduce((s, g) => s + g.amountRequested, 0);
-  const pipelineLabel = pipelineTotal >= 1000000000 ? `UGX ${(pipelineTotal / 1000000000).toFixed(1)}B` : `UGX ${(pipelineTotal / 1000000).toFixed(0)}M`;
+  useLiveData();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useNotifications();
+  const [cur] = useDisplayCurrency();
+  if (!user) return null;
+  const isManager = user.role === 'GRANTS_MANAGER';
+
+  const current = grantService.getCurrentGrants();
+  const open = current.filter((g) => g.stage !== 'awarded' && g.stage !== 'declined');
+  const mine = open.filter((g) => g.handler === user.name || g.contributors.includes(user.name));
+  const claimable = open.filter((g) => !g.handler || g.handler === 'Unassigned').sort((x, y) => x.deadline.localeCompare(y.deadline));
+  const next = [...mine].sort((x, y) => x.deadline.localeCompare(y.deadline))[0];
+  const myDrafting = mine.filter((g) => g.stage === 'drafting').length;
+  const dueSoon = [...mine, ...claimable].filter((g) => daysUntil(g.deadline) <= 30).sort((x, y) => x.deadline.localeCompare(y.deadline));
+  const funnel = GRANT_STAGES.filter((st) => st.key !== 'declined').map((st) => {
+    const inStage = current.filter((g) => g.stage === st.key);
+    const total = sumGrants(inStage, st.key === 'awarded' ? 'awarded' : 'requested', cur);
+    return { label: st.label, count: inStage.length, detail: total > 0 ? formatMoney(total, cur) : undefined };
+  });
+
+  const claim = (id: string, title: string) => {
+    grantService.expressInterest(id, user.name);
+    showToast({ title: 'Grant claimed', message: `${title} is yours — you're the handler now.`, type: 'success' });
+  };
+
   return (
     <div className="space-y-6">
-      <PageHero title="Grants & Proposals" subtitle="Discover, claim and track grants — AI-assisted drafting & deadline tracking" icon="volunteer_activism" />
-      {/* Stage counts — stat cards lead the page (no hero banner) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {GRANT_STAGES.map((s) => {
-          const count = grants.filter((g) => g.stage === s.key).length;
-          return (
-            <div key={s.key} className={cn('bg-white rounded-xl border border-slate-200 border-t-4 p-4 shadow-sm text-center', s.color === 'red' ? 'border-t-red-500' : s.color === 'green' ? 'border-t-aims-green' : s.color === 'orange' ? 'border-t-aims-orange' : s.color === 'mint' ? 'border-t-aims-mint' : 'border-t-aims-navy')}>
-              <p className="text-2xl font-extrabold text-slate-900">{count}</p>
-              <p className="text-xs font-semibold text-slate-500 mt-1">{s.label}</p>
-            </div>
-          );
-        })}
+      <PageHero
+        title={isManager ? 'Grants Manager' : 'Grants & Proposals'}
+        subtitle="Find, claim and draft grants — drafts go straight to the ED for a decision"
+        icon="volunteer_activism"
+        actions={<button onClick={() => navigate('/grants')} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold bg-white text-[#0F6B3E] hover:bg-[#E3F3EA] transition-colors"><span className="material-symbols-outlined text-[15px]">list</span>All grants</button>}
+      />
+
+      <KpiTiles tiles={[
+        { label: 'My grants', value: mine.length, sub: 'as handler or contributor', icon: 'folder_shared', onClick: () => navigate('/grants') },
+        { label: 'Next deadline', value: next ? `${daysUntil(next.deadline)}d` : '—', sub: next ? next.title : 'claim a grant to start', icon: 'event', onClick: () => (next ? navigate(`/grants/${next.id}`) : navigate('/grants')) },
+        { label: 'Drafting', value: myDrafting, sub: 'your drafts in progress', icon: 'edit_note', onClick: () => navigate('/grants') },
+        { label: 'Open to claim', value: claimable.length, sub: 'grants with no handler', icon: 'handshake', onClick: () => navigate('/grants') },
+      ]} />
+
+      <DashboardAiInsights scope="grants" title="Needs a look" onlyAttention />
+
+      {isManager && <GrantsLeadPanel showTiles={false} />}
+
+      {!isManager && (
+        <VisualCard title="Grant pipeline" subtitle="Every live grant by stage" action={<CurrencySelect />}>
+          <FunnelChart stages={funnel} onStage={() => navigate('/grants')} />
+        </VisualCard>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VisualCard title="Deadlines in the next 30 days" subtitle="Your grants and ones open to claim">
+          {dueSoon.length === 0 ? (
+            <p className="text-xs font-semibold text-slate-400 py-6 text-center">No deadlines in the next 30 days.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {dueSoon.slice(0, 8).map((g) => {
+                const d = daysUntil(g.deadline);
+                return (
+                  <li key={g.id}>
+                    <button onClick={() => navigate(`/grants/${g.id}`)} className="w-full py-2.5 flex items-center gap-3 text-left hover:bg-slate-50 rounded-lg px-2 -mx-2">
+                      <span className={cn('w-12 shrink-0 text-center rounded-lg py-1 text-white', d <= 7 ? 'bg-[#0F6B3E]' : d <= 14 ? 'bg-[#178A52]' : 'bg-[#3FAE72]')}>
+                        <span className="block text-sm font-bold leading-none">{d}</span><span className="block text-[10px] font-semibold">days</span>
+                      </span>
+                      <span className="min-w-0"><span className="block text-sm font-bold text-slate-900 truncate">{g.title}</span><span className="block text-[11px] font-semibold text-slate-500 truncate">{g.funder} · {g.handler && g.handler !== 'Unassigned' ? (g.handler === user.name ? 'You' : g.handler) : 'Open to claim'}</span></span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </VisualCard>
+        <VisualCard title="Open to claim" subtitle="Take a grant on — you become its handler">
+          {claimable.length === 0 ? (
+            <p className="text-xs font-semibold text-slate-400 py-6 text-center">Every live grant has a handler.</p>
+          ) : (
+            <ul className="space-y-2">
+              {claimable.slice(0, 6).map((g) => (
+                <li key={g.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200">
+                  <button onClick={() => navigate(`/grants/${g.id}`)} className="min-w-0 flex-1 text-left">
+                    <p className="text-sm font-bold text-slate-900 truncate hover:text-[#0F6B3E]">{g.title}</p>
+                    <p className="text-[11px] font-semibold text-slate-500 truncate">{g.funder} · {grantMoney(g, 'requested', cur) ?? 'Amount not set'} · {daysUntil(g.deadline)}d left</p>
+                  </button>
+                  <button onClick={() => claim(g.id, g.title)} className="px-3 py-1.5 bg-[#0F6B3E] text-white text-xs font-bold rounded-lg hover:bg-[#0B5A33] shrink-0">Claim</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </VisualCard>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-5">
-        <StatCard title="Active Proposals" value={String(active)} icon="edit_note" color="navy" />
-        <StatCard title="Unassigned — Claimable" value={String(unassigned)} icon="handshake" color="orange" />
-        <StatCard title="Pipeline (Active)" value={pipelineLabel} icon="workspace_premium" color="green" />
-        <StatCard title="Due In 7 Days" value={String(grants.filter((g) => !['awarded', 'declined'].includes(g.stage) && daysUntil(g.deadline) <= 7).length)} icon="event" color="mint" />
-      </div>
 
-      {/* AI insight strip — compact, immediately after the stats */}
-      <DashboardAiInsights scope="grants" title="AI Insights — Grants & Funders" />
-
-
-      <SharedLibraryWidget />
-      <Section title="Grants Assistant" subtitle="Fine-tuned on ARDHI's documents & the grants tracker — ask about history, missed deadlines and live opportunities">
+      <VisualCard title="Grants assistant" subtitle="Ask about ARDHI's grants, past deadlines and open opportunities">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="flex items-center gap-3 flex-1">
-            <div className="w-12 h-12 rounded-xl bg-aims-green/10 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-aims-green text-[26px]">smart_toy</span>
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Chat with the grants knowledge base</p>
-              <p className="text-xs text-slate-500 mt-0.5">Trained on the Organisational Profile, 5-Year Strategic Plan, policies and the August 2026 Grants Tracker.</p>
-            </div>
-          </div>
-          <button onClick={openGrantsAssistant} className="px-5 py-2.5 bg-aims-navy text-white text-xs font-bold rounded-lg hover:bg-aims-navy/90 transition-colors flex items-center justify-center gap-1.5 shrink-0">
-            <span className="material-symbols-outlined text-[16px]">forum</span>Open Grants Assistant
-          </button>
+          <p className="text-xs font-semibold text-slate-500 flex-1">It looks things up in ARDHI's documents (organisational profile, strategic plan, policies) and the grants tracker to answer you. Check figures before you use them in a proposal.</p>
+          <button onClick={openGrantsAssistant} className="px-4 py-2.5 bg-[#0F6B3E] text-white text-xs font-bold rounded-lg hover:bg-[#0B5A33] flex items-center gap-1.5 shrink-0"><span className="material-symbols-outlined text-[16px]">forum</span>Open assistant</button>
         </div>
-      </Section>
-      <Section title="Grants Pipeline" subtitle="Full organizational pipeline — express interest on unassigned grants, open any grant to work on it">
-        <GrantsPipelineBoard />
-      </Section>
+      </VisualCard>
     </div>
   );
 }

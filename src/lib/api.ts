@@ -223,6 +223,10 @@ export interface TeamMember { id: string; name: string; email: string; role: Rol
 export function apiInnovationTeam(): Promise<ApiResult<TeamMember[]>> {
   return apiRequest<TeamMember[]>('/admin/team/innovations', { auth: true });
 }
+/** Active grant writers and grants managers (for assigning grants). */
+export function apiGrantsTeam(): Promise<ApiResult<TeamMember[]>> {
+  return apiRequest<TeamMember[]>('/admin/team/grants', { auth: true });
+}
 
 /** Activate or disable an account on the server. */
 export function apiSetUserStatus(id: string, status: 'active' | 'inactive'): Promise<ApiResult<{ user: ApiUser }>> {

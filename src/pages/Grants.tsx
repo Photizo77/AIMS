@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
 import { CHIP } from '@/lib/uiTheme';
-import { GRANT_STAGES, formatCurrency, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
+import { GRANT_STAGES, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
 import { grantService, importGrantOpportunities } from '@/services/grantService';
 import { GrantEnrichmentPanel } from '@/components/grants/GrantEnrichmentPanel';
 import type { GrantEnrichmentData } from '@/lib/grantEnrichment';
@@ -18,6 +18,8 @@ import { grantPipelineInsights } from '@/lib/aiEngine';
 import { useLiveData } from '@/lib/useLiveData';
 import { GrantHistory } from '@/components/grants/GrantHistory';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
+import { CURRENCIES, CurrencySelect, formatMoney, grantMoney, sumGrants, useDisplayCurrency, type Currency } from '@/lib/currency';
+import { KpiTiles } from '@/components/dashboard/ExecVisuals';
 
 
 // Roles that see the FULL org-wide pipeline on this page
@@ -48,9 +50,10 @@ export function Grants() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('list');
-  const [scope, setScope] = useState<'mine' | 'shared'>('mine');
+  const [scope, setScope] = useState<'mine' | 'shared'>('shared');
+  const [cur] = useDisplayCurrency();
   const [showAdd, setShowAdd] = useState(false);
-  const [newGrant, setNewGrant] = useState({ title: '', funder: '', pillar: '', description: '', deadline: '', amount: '', assignMe: true });
+  const [newGrant, setNewGrant] = useState({ title: '', funder: '', pillar: '', description: '', deadline: '', amount: '', currency: 'USD' as Currency, assignMe: true });
 
   // Import the live grant opportunity watchlist (Horizon Europe + ARDHI tracker)
   function handleImportWatchlist() {
@@ -130,6 +133,7 @@ export function Grants() {
         />
         <AIPanel compact title="AI Insights — Your Grants" insights={grantPipelineInsights()} />
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex justify-end mb-3"><CurrencySelect /></div>
           <GrantsPipelineBoard />
         </div>
         <GrantHistory />
@@ -148,7 +152,7 @@ export function Grants() {
   const activeMine = myGrants.filter((g) => !['awarded', 'declined'].includes(g.stage));
   const nextDeadline = activeMine.length > 0 ? activeMine.reduce((min, g) => daysUntil(g.deadline) < daysUntil(min.deadline) ? g : min) : null;
   const myPendingTasks = myGrants.reduce((count, g) => count + g.milestones.filter((m) => !m.completed && m.assignee === userName).length, 0);
-  const mySecured = grantService.getMyGrants(userName).filter((g) => g.stage === 'awarded').reduce((s, g) => s + (g.amountAwarded ?? 0), 0);
+  const mySecured = sumGrants(grantService.getMyGrants(userName).filter((g) => g.stage === 'awarded'), 'awarded', cur);
 
   const getDeadlineColor = (days: number) => days <= 7 ? 'text-red-500 bg-red-50 border-red-200' : days <= 30 ? 'text-aims-orange bg-aims-orange/10 border-aims-orange/20' : 'text-slate-500 bg-slate-50 border-slate-200';
 
@@ -168,30 +172,20 @@ export function Grants() {
       description: newGrant.description,
       deadline: newGrant.deadline,
       amountRequested: amount,
+      currency: newGrant.currency,
       handler: assignMe ? user.name : 'Unassigned',
       createdBy: user.name,
     });
     setShowAdd(false);
-    setNewGrant({ title: '', funder: '', pillar: '', description: '', deadline: '', amount: '', assignMe: true });
+    setNewGrant({ title: '', funder: '', pillar: '', description: '', deadline: '', amount: '', currency: 'USD', assignMe: true });
     showToast({ title: 'Grant Added', message: `"${created.title}" added to the shared pipeline${assignMe ? ' — assigned to you.' : ' — leave it open for the team to claim.'}`, type: 'success' });
     navigate(`/grants/${created.id}`);
   };
 
   return (
     <div className="space-y-6">
-      {/* Stat cards lead the page (no hero banner) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-navy p-4 shadow-sm"><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">My Active Grants</p><p className="text-xl font-extrabold text-slate-900 mt-1">{activeMine.length}</p><p className="text-[10px] text-slate-400 mt-0.5">as handler or contributor</p></div>
-        <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-orange p-4 shadow-sm"><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Next Deadline</p><p className="text-xl font-extrabold text-slate-900 mt-1">{nextDeadline ? `${daysUntil(nextDeadline.deadline)}d` : '—'}</p><p className="text-[10px] text-slate-400 mt-0.5 truncate">{nextDeadline ? nextDeadline.title : 'No active grants'}</p></div>
-        <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-green p-4 shadow-sm"><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">My Pending Tasks</p><p className="text-xl font-extrabold text-slate-900 mt-1">{myPendingTasks}</p><p className="text-[10px] text-slate-400 mt-0.5">milestones assigned to you</p></div>
-        <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-mint p-4 shadow-sm"><p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">My Secured Value</p><p className="text-xl font-extrabold text-slate-900 mt-1">{formatCurrency(mySecured)}</p><p className="text-[10px] text-slate-400 mt-0.5">awarded grants you worked on</p></div>
-      </div>
-
-      {/* AI insight strip — compact, immediately after the stats */}
-      <DashboardAiInsights scope="grants" title="AI Insights — Funders & Deadlines" />
-
       <PageHero
-        title="My Grants"
+        title="Grants"
         subtitle="Add opportunities, collaborate with the team and share resources on every grant"
         icon="volunteer_activism"
         actions={
@@ -206,11 +200,21 @@ export function Grants() {
         }
       />
 
+      <KpiTiles tiles={[
+        { label: 'My active grants', value: activeMine.length, sub: 'as handler or contributor', icon: 'folder_shared', onClick: () => setScope('mine') },
+        { label: 'Next deadline', value: nextDeadline ? `${daysUntil(nextDeadline.deadline)}d` : '—', sub: nextDeadline ? nextDeadline.title : 'no active grants', icon: 'event', onClick: () => nextDeadline && navigate(`/grants/${nextDeadline.id}`) },
+        { label: 'My pending tasks', value: myPendingTasks, sub: 'milestones assigned to you', icon: 'checklist' },
+        { label: 'My secured value', value: formatMoney(mySecured, cur), sub: 'awarded grants you worked on', icon: 'workspace_premium' },
+      ]} />
+
+      <DashboardAiInsights scope="grants" title="Needs a look" onlyAttention />
+
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <div className="flex flex-wrap gap-2 items-end">
           <div className="flex-1 min-w-[260px] [&>div]:mb-0">{grantBar}</div>
+          <CurrencySelect className="pb-1.5" />
           <div className="min-w-[140px]">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Scope</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">Show</label>
             <select value={showClosed ? 'all' : 'active'} onChange={(e) => setShowClosed(e.target.value === 'all')} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30">
               <option value="active">Active only</option>
               <option value="all">Include closed</option>
@@ -266,7 +270,7 @@ export function Grants() {
                         <div className="mt-auto">
                           <div className="mb-2"><div className="w-full bg-slate-100 rounded-full h-1.5"><div className="h-1.5 rounded-full bg-aims-green" style={{ width: `${progress}%` }} /></div></div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold text-slate-700 truncate">{formatCurrency(g.amountRequested)}</span>
+                            <span className="text-[10px] font-bold text-slate-700 truncate">{grantMoney(g, 'requested', cur) ?? 'Amount not set'}</span>
                             <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded border shrink-0', days <= 7 ? 'text-red-500 bg-red-50 border-red-200' : days <= 30 ? 'text-aims-orange bg-aims-orange/10 border-aims-orange/20' : 'text-slate-500 bg-slate-50 border-slate-200')}>{days}d</span>
                           </div>
                         </div>
@@ -311,7 +315,7 @@ export function Grants() {
                       <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-aims-navy/10 text-aims-navy uppercase">{g.pillar}</span>
                     </div>
                     <p className="text-base font-extrabold text-slate-900">{g.title}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{g.funder} • Requested: {formatCurrency(g.amountRequested)}{g.amountAwarded ? ` • Awarded: ${formatCurrency(g.amountAwarded)}` : ''}</p>
+                    <p className="text-xs font-semibold text-slate-500 mt-0.5">{g.funder} • {grantMoney(g, 'requested', cur) ? `Requested ${grantMoney(g, 'requested', cur)}` : 'Amount not set'}{g.amountAwarded ? ` • Awarded ${grantMoney(g, 'awarded', cur)}` : ''}</p>
                     {nextMilestone && <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1"><span className="material-symbols-outlined text-[12px]">flag</span>Next up: {nextMilestone.title} (due {formatDate(nextMilestone.dueDate)})</p>}
                   </div>
                   <div className="text-right flex flex-col items-end gap-2">
@@ -320,6 +324,9 @@ export function Grants() {
                       <div className="flex justify-between text-[10px] mb-0.5"><span className="font-semibold text-slate-500">Progress</span><span className="font-bold text-slate-900">{progress}%</span></div>
                       <div className="w-full bg-slate-100 rounded-full h-1.5"><div className="h-1.5 rounded-full bg-aims-green" style={{ width: `${progress}%` }} /></div>
                     </div>
+                    {g.handler === 'Unassigned' && g.stage !== 'awarded' && g.stage !== 'declined' && (
+                      <button onClick={(e) => { e.stopPropagation(); grantService.expressInterest(g.id, userName); showToast({ title: 'Grant claimed', message: `${g.title} is yours — you're the handler now.`, type: 'success' }); }} className="px-3 py-1.5 bg-[#0F6B3E] text-white text-xs font-bold rounded-lg hover:bg-[#0B5A33]">Claim</button>
+                    )}
                     <span className="text-xs font-bold text-aims-navy flex items-center gap-1">{isExpanded ? 'Hide Timeline' : 'View Timeline'}<span className="material-symbols-outlined text-[16px]">{isExpanded ? 'expand_less' : 'expand_more'}</span></span>
                   </div>
                 </div>
@@ -413,8 +420,13 @@ export function Grants() {
                   <input type="date" value={newGrant.deadline} onChange={(e) => setNewGrant((s) => ({ ...s, deadline: e.target.value }))} className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
                 </label>
                 <label className="block">
-                  <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Requested Amount (UGX) *</span>
-                  <input value={newGrant.amount} onChange={(e) => setNewGrant((s) => ({ ...s, amount: e.target.value }))} placeholder="e.g. 500,000,000" className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
+                  <span className="block text-xs font-semibold text-slate-600 mb-1">Requested amount *</span>
+                  <div className="flex gap-2">
+                    <select value={newGrant.currency} onChange={(e) => setNewGrant((s) => ({ ...s, currency: e.target.value as Currency }))} className="text-sm border border-slate-200 rounded-lg px-2 py-2 bg-white" aria-label="Currency">
+                      {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <input value={newGrant.amount} onChange={(e) => setNewGrant((s) => ({ ...s, amount: e.target.value }))} placeholder="e.g. 150,000" className="flex-1 min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
+                  </div>
                 </label>
               </div>
               <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-lg border border-slate-100 cursor-pointer">

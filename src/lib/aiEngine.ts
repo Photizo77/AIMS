@@ -113,9 +113,9 @@ export function grantPipelineInsights(): AiInsight[] {
 
   if (missed.length > 0) {
     out.push({
-      id: 'gp-missed', module: 'grants', severity: 'critical',
-      title: `${missed.length} grant deadline(s) passed before submission`,
-      detail: `${missed.slice(0, 2).map((g) => shortTitle(g.title)).join('; ')} — submit, or close them as declined.`,
+      id: 'gp-missed', module: 'grants', severity: 'info',
+      title: `${missed.length} grant(s) closed without an application`,
+      detail: `${missed.slice(0, 2).map((g) => shortTitle(g.title)).join('; ')} — they're in Grant History.`,
     });
   }
   if (dueSoon.length > 0) {

@@ -11,7 +11,7 @@ import { useAuth } from '@/context/AuthContext';
 import { exportRecordSheet } from '@/lib/export';
 import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
-import { GRANT_STAGES, formatCurrency, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
+import { GRANT_STAGES, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
 import { grantService } from '@/services/grantService';
 import { hasModuleAccess } from '@/config/roles';
 import { ACTIVE_STAFF } from '@/data/roster';
@@ -19,6 +19,7 @@ import { openFlagForED } from '@/components/grants/FlagForEDModal';
 import { grantRiskScore, draftProblemStatement } from '@/lib/aiEngine';
 import { ProposalWorkspace } from '@/components/grants/ProposalWorkspace';
 import { ProposalDocument } from '@/components/grants/ProposalDocument';
+import { grantMoney, grantCurrency, useDisplayCurrency } from '@/lib/currency';
 
 type TabKey = 'overview' | 'document' | 'proposal' | 'checklist' | 'documents' | 'comments' | 'activity';
 
@@ -49,6 +50,7 @@ function fmtFileSize(bytes: number): string {
 }
 
 export function GrantDetail() {
+  const [cur] = useDisplayCurrency();
   const { grantId } = useParams<{ grantId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -265,8 +267,9 @@ export function GrantDetail() {
           </div>
           <div className="text-right">
             <p className="text-[10px] font-bold text-white uppercase tracking-wider">Requested</p>
-            <p className="text-xl font-extrabold text-white">{formatCurrency(grant.amountRequested)}</p>
-            {grant.amountAwarded && <p className="text-xs text-aims-green font-bold mt-0.5">Awarded: {formatCurrency(grant.amountAwarded)}</p>}
+            <p className="text-xl font-extrabold text-white">{grantMoney(grant, 'requested', cur) ?? 'Amount not set'}</p>
+            {grant.amountAwarded ? <p className="text-xs text-white font-bold mt-0.5">Awarded: {grantMoney(grant, 'awarded', cur)}</p> : null}
+            {grant.amountRequested > 0 && grantCurrency(grant) !== cur && <p className="text-[11px] font-semibold text-white mt-0.5">Entered in {grantCurrency(grant)}</p>}
           </div>
         </div>
 

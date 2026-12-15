@@ -9,6 +9,8 @@ export interface GrantComment { id: string; author: string; role: string; conten
 export interface GrantRecord {
   id: string; title: string; funder: string; pillar: string; handler: string; contributors: string[];
   stage: GrantStage; deadline: string; amountRequested: number; amountAwarded?: number;
+  /** Currency the amounts are in (USD, EUR or UGX). Unset on older grants — see lib/currency grantCurrency */
+  currency?: 'USD' | 'EUR' | 'UGX';
   milestones: GrantMilestone[];
   activity: GrantActivity[];
   description?: string;

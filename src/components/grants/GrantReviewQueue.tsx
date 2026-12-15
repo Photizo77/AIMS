@@ -11,10 +11,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
-import { GRANT_STAGES, formatCurrency, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
+import { GRANT_STAGES, daysUntil, grantProgress, type GrantRecord } from '@/data/grants';
 import { grantService } from '@/services/grantService';
+import { grantMoney, useDisplayCurrency } from '@/lib/currency';
 
 export function GrantReviewQueue() {
+  const [cur] = useDisplayCurrency();
   const { user } = useAuth();
   const { showToast, addNotification } = useNotifications();
   const navigate = useNavigate();
@@ -69,7 +71,7 @@ export function GrantReviewQueue() {
                 <span className="material-symbols-outlined text-slate-400 text-[18px]">{isExpanded ? 'expand_less' : 'expand_more'}</span>
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-slate-900 truncate">{g.title}</p>
-                  <p className="text-xs text-slate-500 truncate">{g.funder} • {formatCurrency(g.amountRequested)} • Handler: {g.handler}</p>
+                  <p className="text-xs text-slate-500 truncate">{g.funder} • {grantMoney(g, 'requested', cur) ?? 'Amount not set'} • Handler: {g.handler}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
