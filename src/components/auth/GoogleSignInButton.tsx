@@ -32,7 +32,7 @@ function loadScript(): Promise<GoogleId> {
   });
 }
 
-export function GoogleSignInButton({ onCredential, disabled }: { onCredential: (credential: string) => void; disabled?: boolean }) {
+export function GoogleSignInButton({ onCredential, disabled, text = 'continue_with' }: { onCredential: (credential: string) => void; disabled?: boolean; text?: 'continue_with' | 'signup_with' | 'signin_with' }) {
   const box = useRef<HTMLDivElement>(null);
   const [clientId, setClientId] = useState<string | null>(null);
   const cb = useRef(onCredential);
@@ -59,7 +59,7 @@ export function GoogleSignInButton({ onCredential, disabled }: { onCredential: (
         });
         g.accounts.id.renderButton(box.current, {
           type: 'standard', theme: 'outline', size: 'large', shape: 'pill',
-          text: 'continue_with', logo_alignment: 'center', width: box.current.offsetWidth || 320,
+          text, logo_alignment: 'center', width: box.current.offsetWidth || 320,
         });
       })
       .catch(() => { if (alive) setClientId(null); });

@@ -30,7 +30,10 @@ export function LoginMFA() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const passwordSet = searchParams.get('passwordSet') === '1';
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, signupWithGoogle } = useAuth();
+  // Google account with no AIMS account yet: offer to request one
+  const [googleOffer, setGoogleOffer] = useState<{ credential: string; email: string } | null>(null);
+  const [requestSentTo, setRequestSentTo] = useState('');
   const { showToast } = useNotifications();
 
   const rememberedEmail = (() => {
@@ -90,6 +93,13 @@ export function LoginMFA() {
         setPhase('granted');
         const target = roleLanding(outcome.user.role);
         window.setTimeout(() => navigate(target, { replace: true }), 420);
+      } else if (outcome.code === 'NO_AIMS_ACCOUNT') {
+        setPhase('idle');
+        const email = /^(\S+@\S+) has no AIMS account/.exec(outcome.error ?? '')?.[1] ?? 'This Google account';
+        setGoogleOffer({ credential, email });
+      } else if (outcome.code === 'REQUEST_PENDING') {
+        setPhase('idle');
+        setRequestSentTo('your Google account');
       } else {
         setPhase('idle');
         setError(outcome.error || 'Google sign-in failed. Try again.');
@@ -98,6 +108,23 @@ export function LoginMFA() {
       setPhase('idle');
       setError('Google sign-in failed. Try again.');
     }
+  };
+
+  // "Request access": create an account request with the same Google sign-in
+  const requestAccess = async () => {
+    if (!googleOffer || busy) return;
+    setError('');
+    setPhase('authenticating');
+    const outcome = await signupWithGoogle(googleOffer.credential);
+    setPhase('idle');
+    if (outcome.user) {
+      setPhase('granted');
+      window.setTimeout(() => navigate(roleLanding(outcome.user!.role), { replace: true }), 420);
+      return;
+    }
+    if (outcome.pendingEmail) { setRequestSentTo(outcome.pendingEmail); setGoogleOffer(null); return; }
+    setError(outcome.error || 'Could not send the request. Sign in with Google again and retry.');
+    setGoogleOffer(null);
   };
 
   const buttonLabel =
@@ -309,6 +336,23 @@ export function LoginMFA() {
                 </form>
 
                 <GoogleSignInButton onCredential={handleGoogle} disabled={busy} />
+
+                {googleOffer && !requestSentTo && (
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-[13px] leading-5" role="status">
+                    <p className="font-semibold text-slate-900">{googleOffer.email} doesn't have an AIMS account yet.</p>
+                    <p className="text-slate-500 mt-1">Ask for one with this Google account. An administrator approves it and sets your role, then you can sign in with Google.</p>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" onClick={requestAccess} disabled={busy} className="px-4 py-2 rounded-lg bg-[#0F6B3E] text-white text-xs font-bold hover:bg-[#0B5A33] disabled:opacity-60">Request access</button>
+                      <button type="button" onClick={() => setGoogleOffer(null)} className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50">Cancel</button>
+                    </div>
+                  </div>
+                )}
+                {requestSentTo && (
+                  <div className="mt-4 rounded-xl border border-[#0F6B3E]/30 bg-[#E3F3EA] p-4 text-[13px] leading-5 text-[#0B4D2E]" role="status">
+                    <p className="font-bold">Request sent</p>
+                    <p className="mt-1">An administrator will review the request for {requestSentTo}. You'll get an email when it's approved — then sign in with Google.</p>
+                  </div>
+                )}
 
                 {apiEnabled && (
                   <p className="mt-5 text-center text-[13px] leading-5 text-login-secondary">

@@ -73,7 +73,7 @@ export function setCachedUser(user: ApiUser | null): void {
 
 // ── Request helper ──
 export interface ApiOk<T> { ok: true; status: number; data: T; }
-export interface ApiErr { ok: false; status: number; error: string; detail?: Record<string, unknown> | null; }
+export interface ApiErr { ok: false; status: number; error: string; code?: string; detail?: Record<string, unknown> | null; }
 export type ApiResult<T> = ApiOk<T> | ApiErr;
 
 const REQUEST_TIMEOUT_MS = 15000;
@@ -105,9 +105,12 @@ export async function apiRequest<T = unknown>(
     const payload = await res.json().catch(() => null);
 
     if (!res.ok) {
-      const message =
-        payload?.message || payload?.error || `Request failed (${res.status})`;
-      return { ok: false, status: res.status, error: message, detail: payload };
+      // Errors arrive as { message } or { error: "..." } or { error: { code, message } }.
+      const errObj = payload?.error && typeof payload.error === 'object' ? payload.error : null;
+      const message: string =
+        payload?.message || errObj?.message || (typeof payload?.error === 'string' ? payload.error : '') || `Request failed (${res.status})`;
+      const code: string | undefined = payload?.code || errObj?.code || undefined;
+      return { ok: false, status: res.status, error: message, code, detail: payload };
     }
 
     return { ok: true, status: res.status, data: (payload?.data as T) ?? (payload as T) };
@@ -129,6 +132,24 @@ export function apiLogin(email: string, password: string): Promise<ApiResult<Log
     method: 'POST',
     body: { email, password },
   });
+}
+
+/** "Create account with Google": ask for an account (pending until an admin approves) */
+export type GoogleSignupResult = { status: 'pending'; email: string } | { status: 'signed_in'; user: ApiUser; token: string };
+export function apiGoogleSignup(credential: string): Promise<ApiResult<GoogleSignupResult>> {
+  return apiRequest<GoogleSignupResult>('/auth/google/signup', { method: 'POST', body: { credential } });
+}
+
+// ── Account requests (admins) ──
+export interface AccountRequest { id: string; name: string; email: string; requestedAt: string }
+export function apiAccountRequests(): Promise<ApiResult<AccountRequest[]>> {
+  return apiRequest<AccountRequest[]>('/admin/account-requests', { auth: true });
+}
+export function apiApproveRequest(id: string, role: Role, department?: string): Promise<ApiResult<{ user: ApiUser }>> {
+  return apiRequest<{ user: ApiUser }>(`/admin/account-requests/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: true, body: { role, department } });
+}
+export function apiDeclineRequest(id: string): Promise<ApiResult<unknown>> {
+  return apiRequest(`/admin/account-requests/${encodeURIComponent(id)}/decline`, { method: 'POST', auth: true, body: {} });
 }
 
 /** Whether "Continue with Google" is switched on, and the Google client ID to use */

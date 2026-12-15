@@ -26,6 +26,7 @@ import { OffboardingTab } from '@/components/admin/OffboardingTab';
 import { openEmployeeOnboarding } from '@/components/hr/EmployeeOnboardingForm';
 import { OnboardStepModal } from '@/components/admin/OnboardStepModal';
 import { ServerUserDirectory } from '@/components/admin/ServerUserDirectory';
+import { AccountRequests } from '@/components/admin/AccountRequests';
 import { apiEnabled } from '@/lib/api';
 import { RowActionsMenu } from '@/components/ui/RowActionsMenu';
 import { PageHero } from '@/components/ui/PageHero';
@@ -161,7 +162,7 @@ export function UserManagement() {
       </div>
 
       {/* ── DIRECTORY ── accounts on the AIMS server when it is connected */}
-      {activeTab === 'directory' && apiEnabled && <ServerUserDirectory />}
+      {activeTab === 'directory' && apiEnabled && <div className="space-y-6"><AccountRequests /><ServerUserDirectory /></div>}
       {activeTab === 'directory' && !apiEnabled && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

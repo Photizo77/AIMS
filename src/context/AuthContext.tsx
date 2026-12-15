@@ -14,6 +14,7 @@ import {
   apiEnabled,
   apiLogin,
   apiGoogleLogin,
+  apiGoogleSignup,
   apiLogout,
   apiMe,
   apiUpdateProfile,
@@ -47,6 +48,8 @@ export interface LoginOutcome {
   error: string | null;
   /** 'api' = authenticated by the AIMS backend; 'local' = persona/demo fallback */
   mode: 'api' | 'local';
+  /** Server error code, e.g. NO_AIMS_ACCOUNT or REQUEST_PENDING */
+  code?: string;
 }
 
 interface AuthContextType {
@@ -56,6 +59,8 @@ interface AuthContextType {
   authMode: 'api' | 'local';
   login: (email: string, password: string) => Promise<LoginOutcome>;
   loginWithGoogle: (credential: string) => Promise<LoginOutcome>;
+  /** "Create account with Google": signs in if approved, else reports a pending request */
+  signupWithGoogle: (credential: string) => Promise<LoginOutcome & { pendingEmail?: string }>;
   logout: () => void;
   getRoleLabel: (role: Role) => string;
   updateAvatar: (url: string) => void;
@@ -226,11 +231,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (res.status !== 0) {
       // Server responded: invalid credentials or server error — no fallback.
-      return { user: null, error: res.error || 'Invalid email or password', mode: 'api' };
+      return { user: null, error: res.error || 'Invalid email or password', mode: 'api', code: res.code };
     }
     // Server unreachable. With a live backend configured we NEVER fall back
     // to the persona/onboarding logins — those accept any password.
     return { user: null, error: 'Cannot reach the AIMS server. Check your connection and try again.', mode: 'api' };
+  };
+
+  const signupWithGoogle = async (credential: string): Promise<LoginOutcome & { pendingEmail?: string }> => {
+    if (!apiEnabled) return { user: null, error: 'Google sign-up needs the AIMS server.', mode: 'local' };
+    const res = await apiGoogleSignup(credential);
+    if (res.ok && res.data.status === 'signed_in') {
+      return finishApiLogin({ ok: true, status: res.status, data: { user: res.data.user, token: res.data.token } });
+    }
+    if (res.ok && res.data.status === 'pending') return { user: null, error: null, mode: 'api', pendingEmail: res.data.email };
+    return { user: null, error: res.ok ? 'Google sign-up failed. Try again.' : res.error || 'Google sign-up failed. Try again.', mode: 'api' };
   };
 
   /** "Continue with Google": the server checks the Google ID token and signs in an existing account */
@@ -307,6 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authMode,
         login,
         loginWithGoogle,
+        signupWithGoogle,
         logout,
         getRoleLabel,
         updateAvatar,
