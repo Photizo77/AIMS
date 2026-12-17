@@ -13,7 +13,7 @@
   --aims-orange: #eb3b14;
   --aims-mint: #c1dbc3;
   --aims-green-dark: #0B5A33;
-  --aims-page: #F1F4F6;
+  --aims-page: #FAFBFC;
 }
 
 /* Base styles */
@@ -215,13 +215,14 @@ h1, h2, h3 { letter-spacing: -0.005em; }
    inverted (concave) curve so the white pill merges into the page.
    ═══════════════════════════════════════════════════════════ */
 .aims-side { background: var(--aims-page); }
-.aims-rail { background: var(--aims-green-dark); }
-.aims-panel { background: var(--aims-green); }
+.aims-rail { background: #CFE9DA; }   /* 5C: mint two-tone sidebar */
+.aims-panel { background: #E6F4EC; }
 .aims-panel.before-active { border-bottom-right-radius: 22px; }
 .aims-panel.after-active { border-top-right-radius: 22px; }
 .aims-panel.is-active {
   background: var(--aims-page);
-  color: var(--aims-green);
+  color: #0F172A;
+  font-weight: 700;
   border-top-left-radius: 9999px;
   border-bottom-left-radius: 9999px;
 }
@@ -230,14 +231,14 @@ h1, h2, h3 { letter-spacing: -0.005em; }
    Red chips keep red so warnings still stand out. */
 :is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:has(> .material-symbols-outlined) {
   border-radius: 9999px;
-  background-color: var(--aims-green);
-  color: #fff;
+  background-color: #E6F4EC; /* 5C: mint circle, green icon */
+  color: #0F6B3E;
 }
 :is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:is(.bg-red-50, .bg-red-100, .bg-red-500):has(> .material-symbols-outlined) {
   background-color: #ef4444;
 }
 :is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:has(> .material-symbols-outlined) > .material-symbols-outlined {
-  color: #fff;
+  color: #0F6B3E;
 }
 
 /* Word-style proposal page (ProposalDocument) — Tailwind's reset strips these. */
@@ -253,3 +254,20 @@ h1, h2, h3 { letter-spacing: -0.005em; }
 .proposal-page td, .proposal-page th { border: 1px solid #cbd5e1; padding: .35rem .5rem; vertical-align: top; }
 .proposal-page th { background: #E3F3EA; color: #0B4D2E; font-weight: 700; text-align: left; }
 .proposal-page a { color: #0F6B3E; text-decoration: underline; }
+
+/* ═══ 5C header card — white with charcoal text. Buttons and switches that
+   pages place in the header were written for the old green header; give
+   them the 5C look here: solid green buttons, a grey segmented switch. ═══ */
+.aims-hero :is(h1, h2, h3, p, span, div, a).text-white { color: #0F172A; }
+.aims-hero button:not([role="tab"]) { background-color: #0F6B3E !important; color: #FFFFFF !important; border-color: transparent !important; }
+.aims-hero button:not([role="tab"]):hover { background-color: #0B5A33 !important; }
+.aims-hero button:not([role="tab"]) * { color: #FFFFFF !important; }
+.aims-hero [role="tablist"] { background-color: #F1F5F9 !important; }
+.aims-hero [role="tab"] { color: #334155 !important; }
+.aims-hero [role="tab"]:hover { background-color: rgba(15, 23, 42, 0.05) !important; }
+.aims-hero [role="tab"][aria-selected="true"] { background-color: #0F6B3E !important; color: #FFFFFF !important; }
+.aims-hero [role="tab"][aria-selected="true"] * { color: #FFFFFF !important; }
+.aims-hero :is(.bg-white\/10, .bg-white\/15, .bg-white\/20, .bg-white\/25) { background-color: #F1F5F9; }
+.aims-hero :is(.border-white\/20, .border-white\/25, .border-white\/30) { border-color: #E2E8F0; }
+/* Red warning chips keep a white icon */
+:is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) :is(.w-9.h-9, .w-10.h-10, .w-11.h-11, .w-12.h-12).flex.items-center.justify-center:is(.bg-red-50, .bg-red-100, .bg-red-500):has(> .material-symbols-outlined) > .material-symbols-outlined { color: #FFFFFF; }

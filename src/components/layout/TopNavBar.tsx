@@ -56,7 +56,7 @@ export function TopNavBar({ sidebarCollapsed, onMenu }: TopNavBarProps) {
       </button>
 
       <div className="flex-1 hidden xl:flex justify-center">
-        <span className="text-sm font-bold tracking-wide text-aims-green whitespace-nowrap text-center px-2">
+        <span className="text-sm font-bold tracking-wide text-slate-900 whitespace-nowrap text-center px-2">
           ARDHI INTERNAL MANAGEMENT SYSTEM
         </span>
       </div>

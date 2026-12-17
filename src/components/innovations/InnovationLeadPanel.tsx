@@ -151,7 +151,7 @@ export function InnovationLeadPanel() {
             const col = filtered.filter((t) => t.status === st);
             return (
               <div key={st} className="rounded-xl bg-slate-50 border border-slate-100 p-3 min-h-[140px]">
-                <div className="flex items-center justify-between mb-3 rounded-lg px-3 py-1.5 text-white" style={{ background: ['#0F6B3E', '#178A52', '#3FAE72'][i] }}>
+                <div className={cn('flex items-center justify-between mb-3 rounded-lg px-3 py-1.5', i === 0 ? 'bg-[#0F6B3E] text-white' : 'bg-[#E6F4EC] text-slate-900')}>
                   <span className="text-sm font-bold">{TASK_STATUS_LABEL[st]}</span>
                   <span className="text-xs font-semibold">{col.length}</span>
                 </div>

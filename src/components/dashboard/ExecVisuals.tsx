@@ -8,10 +8,13 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export const STEP_GREENS = ['#0F6B3E', '#178A52', '#3FAE72', '#7CCB9E', '#BFE3CF'] as const;
-const DEEP = '#08391F';
+// 5C palette: one solid green, then mints. Charcoal ink on everything but the solid green.
+export const STEP_GREENS = ['#0F6B3E', '#3FAE72', '#7CCB9E', '#BFE3CF', '#E1F2E8'] as const;
+const INK = '#0F172A';
+const DONUT = ['#0F6B3E', '#7CCB9E', '#CBD5E1', '#BFE3CF', '#94A3B8', '#3FAE72'];
+const donutFill = (i: number) => DONUT[i % DONUT.length];
 export const stepFill = (i: number) => STEP_GREENS[Math.min(i, STEP_GREENS.length - 1)];
-export const stepInk = (i: number) => (Math.min(i, STEP_GREENS.length - 1) >= 3 ? DEEP : '#FFFFFF');
+export const stepInk = (i: number) => (i === 0 ? '#FFFFFF' : INK);
 
 /** White content card: bold title, semibold smaller subtitle, optional right-hand pill/action */
 export function VisualCard({ title, subtitle, action, children, className }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -44,21 +47,18 @@ export interface KpiTileProps { label: string; value: string | number; sub?: str
 export function KpiTiles({ tiles }: { tiles: KpiTileProps[] }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {tiles.map((t, i) => {
-        const ink = stepInk(i);
-        return (
-          <button key={t.label} type="button" onClick={t.onClick} style={{ background: stepFill(i), color: ink }} className="rounded-2xl p-4 text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center justify-between gap-3">
+      {tiles.map((t) => (
+          <button key={t.label} type="button" onClick={t.onClick} className="bg-white border border-slate-200 rounded-2xl p-4 text-left shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight">{t.label}</p>
-              <p className="text-2xl font-extrabold mt-1 leading-none">{t.value}</p>
-              {t.sub && <p className="text-[11px] font-semibold mt-1.5 truncate">{t.sub}</p>}
+              <p className="text-sm font-bold leading-tight text-slate-700">{t.label}</p>
+              <p className="text-2xl font-extrabold mt-1 leading-none text-slate-900">{t.value}</p>
+              {t.sub && <p className="text-[11px] font-semibold mt-1.5 truncate text-slate-500">{t.sub}</p>}
             </div>
-            <span className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: ink === '#FFFFFF' ? 'rgba(255,255,255,0.18)' : 'rgba(8,57,31,0.12)' }}>
+            <span className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-[#E6F4EC] text-[#0F6B3E]">
               <span className="material-symbols-outlined text-[22px]">{t.icon}</span>
             </span>
           </button>
-        );
-      })}
+        ))}
     </div>
   );
 }
@@ -79,7 +79,7 @@ export function FunnelChart({ stages, onStage }: { stages: FunnelStage[]; onStag
         return (
           <g key={s.label} onClick={() => onStage?.(s.label)} className={onStage ? 'cursor-pointer' : undefined}>
             <path d={`M${cx - wt},${yt} A${wt},${ry} 0 0 0 ${cx + wt},${yt} L${cx + wb},${yb} A${wb},${ry * 0.85} 0 0 1 ${cx - wb},${yb} Z`} fill={stepFill(i)} />
-            {i === 0 && (<><ellipse cx={cx} cy={yt} rx={wt} ry={ry} fill="#BFE3CF" /><ellipse cx={cx} cy={yt} rx={wt - 10} ry={ry - 3} fill="#7CCB9E" /></>)}
+            {i === 0 && (<><ellipse cx={cx} cy={yt} rx={wt} ry={ry} fill="#3FAE72" /><ellipse cx={cx} cy={yt} rx={wt - 10} ry={ry - 3} fill="#0B4D2E" /></>)}
             <text x={cx} y={yt + h / 2 + 8} textAnchor="middle" fontSize="14" fontWeight="700" fill={stepInk(i)}>{s.count}</text>
             <line x1={cx + (wt + wb) / 2 + 6} y1={ly - 4} x2={300} y2={ly - 4} stroke="#cbd5e1" strokeDasharray="2 3" />
             <circle cx={306} cy={ly - 4} r={4} fill={stepFill(i)} />
@@ -108,7 +108,7 @@ export function GreenDonut({ slices, centerLabel, empty }: { slices: DonutSlice[
         <g transform="rotate(-90 50 50)">
           {slices.map((s, i) => {
             const len = (s.value / total) * c;
-            const el = <circle key={s.label} cx="50" cy="50" r={r} fill="none" stroke={stepFill(i)} strokeWidth="16" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} />;
+            const el = <circle key={s.label} cx="50" cy="50" r={r} fill="none" stroke={donutFill(i)} strokeWidth="16" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} />;
             offset += len;
             return el;
           })}
@@ -119,7 +119,7 @@ export function GreenDonut({ slices, centerLabel, empty }: { slices: DonutSlice[
       <ul className="space-y-1.5 min-w-0">
         {slices.map((s, i) => (
           <li key={s.label} className="flex items-center gap-2 text-xs">
-            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: stepFill(i) }} />
+            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: donutFill(i) }} />
             <span className="font-semibold text-slate-600 truncate">{s.label}</span>
             <span className="font-bold text-slate-900 ml-auto pl-2">{s.value}</span>
           </li>
@@ -138,10 +138,10 @@ export function GreenBars({ data, empty, height = 160 }: { data: BarDatum[]; emp
   return (
     <div>
       <div className="flex items-end gap-3" style={{ height }}>
-        {data.map((d, i) => (
+        {data.map((d) => (
           <div key={d.label} className="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-0">
             <span className="text-[11px] font-bold text-slate-700">{d.display ?? d.value}</span>
-            <div className="w-full max-w-[56px] rounded-t-xl" style={{ height: `${Math.max(4, (d.value / max) * 100)}%`, background: stepFill(i) }} title={`${d.label}: ${d.display ?? d.value}`} />
+            <div className="w-full max-w-[56px] rounded-t-xl" style={{ height: `${Math.max(4, (d.value / max) * 100)}%`, background: d.value === max ? '#0F6B3E' : '#7CCB9E' }} title={`${d.label}: ${d.display ?? d.value}`} />
           </div>
         ))}
       </div>

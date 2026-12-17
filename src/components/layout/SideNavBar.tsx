@@ -50,7 +50,7 @@ export function SideNavBar({ collapsed, onToggle, onNavigate }: SideNavBarProps)
         <div className="aims-rail w-14 shrink-0 flex items-start justify-center pt-5">
           <button
             onClick={onToggle}
-            className="p-1.5 rounded-lg text-white hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-lg text-slate-800 hover:text-slate-900 hover:bg-slate-900/5 transition-colors"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
@@ -79,10 +79,10 @@ export function SideNavBar({ collapsed, onToggle, onNavigate }: SideNavBarProps)
                 aria-label={collapsed ? item.title : undefined}
                 className={cn(
                   'aims-rail w-14 shrink-0 relative flex items-center justify-center transition-colors',
-                  active ? 'text-white' : 'text-white hover:text-white'
+                  active ? 'text-slate-900' : 'text-slate-700 hover:text-slate-900'
                 )}
               >
-                {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-white" />}
+                {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-slate-800" />}
                 <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
               </button>
               {!collapsed && (
@@ -91,7 +91,7 @@ export function SideNavBar({ collapsed, onToggle, onNavigate }: SideNavBarProps)
                     onClick={go}
                     className={cn(
                       'w-full h-full flex items-center px-4 text-[13px] font-semibold text-left transition-colors',
-                      active ? 'aims-panel is-active' : 'text-white hover:text-white hover:bg-white/10'
+                      active ? 'aims-panel is-active' : 'text-slate-800 hover:text-slate-900 hover:bg-slate-900/5'
                     )}
                     aria-current={active ? 'page' : undefined}
                   >

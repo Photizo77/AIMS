@@ -1057,7 +1057,7 @@ function GrantDashboard() {
                 return (
                   <li key={g.id}>
                     <button onClick={() => navigate(`/grants/${g.id}`)} className="w-full py-2.5 flex items-center gap-3 text-left hover:bg-slate-50 rounded-lg px-2 -mx-2">
-                      <span className={cn('w-12 shrink-0 text-center rounded-lg py-1 text-white', d <= 7 ? 'bg-[#0F6B3E]' : d <= 14 ? 'bg-[#178A52]' : 'bg-[#3FAE72]')}>
+                      <span className={cn('w-12 shrink-0 text-center rounded-lg py-1', d <= 7 ? 'bg-[#0F6B3E] text-white' : d <= 14 ? 'bg-[#BFE3CF] text-slate-900' : 'bg-[#E6F4EC] text-slate-900')}>
                         <span className="block text-sm font-bold leading-none">{d}</span><span className="block text-[10px] font-semibold">days</span>
                       </span>
                       <span className="min-w-0"><span className="block text-sm font-bold text-slate-900 truncate">{g.title}</span><span className="block text-[11px] font-semibold text-slate-500 truncate">{g.funder} · {g.handler && g.handler !== 'Unassigned' ? (g.handler === user.name ? 'You' : g.handler) : 'Open to claim'}</span></span>

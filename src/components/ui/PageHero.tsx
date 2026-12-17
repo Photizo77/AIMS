@@ -30,25 +30,25 @@ export function PageHero({ title, subtitle, icon, actions, meta, className }: Pa
   return (
     <div
       className={cn(
-        'bg-grad-navy rounded-xl px-4 sm:px-5 py-3.5 shadow-sm flex items-center justify-between gap-3 flex-wrap',
+        'aims-hero bg-white border border-slate-200 rounded-xl px-4 sm:px-5 py-3.5 shadow-sm flex items-center justify-between gap-3 flex-wrap',
         className,
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
         {icon && (
-          <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-white text-[20px]">{icon}</span>
+          <span className="w-9 h-9 rounded-full bg-[#E6F4EC] flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[#0F6B3E] text-[20px]">{icon}</span>
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight truncate">{title}</h1>
-          {subtitle && <p className="text-[11px] sm:text-xs font-semibold text-white leading-snug truncate">{subtitle}</p>}
+          <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight truncate">{title}</h1>
+          {subtitle && <p className="text-[11px] sm:text-xs font-semibold text-slate-600 leading-snug truncate">{subtitle}</p>}
         </div>
       </div>
 
       {(actions || meta) && (
         <div className="flex items-center gap-2 shrink-0">
-          {meta && <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-white">{meta}</span>}
+          {meta && <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-slate-500">{meta}</span>}
           {actions}
         </div>
       )}

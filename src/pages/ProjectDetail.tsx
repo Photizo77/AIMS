@@ -266,7 +266,7 @@ export function ProjectDetail() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="bg-grad-navy rounded-xl px-5 py-4 text-white shadow-sm">
+      <div className="aims-hero bg-white border border-slate-200 rounded-xl px-5 py-4 text-slate-900 shadow-sm">
         <button onClick={() => navigate(-1)} className="text-xs font-bold text-white hover:text-white mb-2 flex items-center gap-1">
           <span className="material-symbols-outlined text-[14px]">arrow_back</span> Back to Pipeline
         </button>
