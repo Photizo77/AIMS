@@ -16,6 +16,35 @@ export interface FinanceRecord {
   label: string;
   amount: number;
   detail: string;
+  // ── Fund accounting (every amount traced to a donor, a fund and a budget line) ──
+  /** yyyy-mm-dd the money moved */
+  date?: string;
+  /** Currency of `amount` (older records: USD) */
+  currency?: 'USD' | 'EUR' | 'UGX';
+  /** The donor fund this money belongs to, or 'unrestricted' */
+  fundId?: string;
+  /** Budget line within the fund (expenses) */
+  budgetLine?: string;
+  /** Who paid us, or who we paid */
+  party?: string;
+  channel?: string;
+  reference?: string;
+  createdBy?: string;
+}
+
+/** A donor agreement: one grant award Finance manages money for */
+export interface FundLine { id: string; name: string; amount: number; }
+export interface Fund {
+  id: string;
+  name: string;          // e.g. Horizon Europe — climate co-fund
+  donor: string;         // e.g. European Commission
+  currency: 'USD' | 'EUR' | 'UGX';
+  amountAwarded: number;
+  startDate: string;     // yyyy-mm-dd
+  endDate: string;
+  lines: FundLine[];
+  status: 'active' | 'closed';
+  createdAt: string;
 }
 
 export interface BudgetRecord {
@@ -42,7 +71,7 @@ export interface PendingFinanceEdit {
 
 export interface FinanceExportLog { id: string; ts: string; fmt: 'csv' | 'pdf' | 'json'; count: number; }
 
-export interface PersistedFinance { income?: FinanceRecord[]; expenses?: FinanceRecord[]; budgets?: BudgetRecord[]; pendingEdits?: PendingFinanceEdit[]; exports?: FinanceExportLog[]; }
+export interface PersistedFinance { income?: FinanceRecord[]; expenses?: FinanceRecord[]; budgets?: BudgetRecord[]; pendingEdits?: PendingFinanceEdit[]; exports?: FinanceExportLog[]; funds?: Fund[]; }
 
 // ── Seed data (USD, per finance architecture) ──
 const SEED_INCOME: FinanceRecord[] = [
@@ -77,12 +106,13 @@ let expenses: FinanceRecord[] = (persistedFinance?.expenses ?? (demoMode() ? SEE
 let budgets: BudgetRecord[] = (persistedFinance?.budgets ?? (demoMode() ? SEED_BUDGETS : [])).map((r) => ({ ...r }));
 let pendingEdits: PendingFinanceEdit[] = persistedFinance?.pendingEdits ?? [];
 let exportLogs: FinanceExportLog[] = persistedFinance?.exports ?? [];
+let funds: Fund[] = persistedFinance?.funds ?? [];
 // Sync replaced the saved copy (a pull or an automatic merge): reload it.
 onStoreReplaced(STORAGE_KEYS.finance, () => {
   const fresh = loadJSON<PersistedFinance | null>(STORAGE_KEYS.finance, null);
   if (!fresh || typeof fresh !== 'object') return;
   income = fresh.income ?? income; expenses = fresh.expenses ?? expenses; budgets = fresh.budgets ?? budgets;
-  pendingEdits = fresh.pendingEdits ?? pendingEdits; exportLogs = fresh.exports ?? exportLogs;
+  pendingEdits = fresh.pendingEdits ?? pendingEdits; exportLogs = fresh.exports ?? exportLogs; funds = fresh.funds ?? funds;
 });
 
 /** Reseed the finance store with the demo ledger (Settings → Load demo dataset) */
@@ -101,7 +131,7 @@ function nextId(prefix: string): string {
 }
 
 function saveFinance(): void {
-  saveJSON(STORAGE_KEYS.finance, { income, expenses, budgets, pendingEdits, exports: exportLogs });
+  saveJSON(STORAGE_KEYS.finance, { income, expenses, budgets, pendingEdits, exports: exportLogs, funds });
 }
 
 function fmt(n: number): string {
@@ -195,13 +225,18 @@ export const financeService = {
    * matching department budget (actuals increase). Called by the ED on
    * approval so the finance ledger and budgets reflect the commitment.
    */
-  recordRequisitionExpense: (input: { amount: number; dept: string; description: string; ref: string }): FinanceRecord => {
+  recordRequisitionExpense: (input: { amount: number; dept: string; description: string; ref: string; fundId?: string; budgetLine?: string }): FinanceRecord => {
     const rec: FinanceRecord = {
       id: nextId('exp'),
       type: 'expense',
       label: `Requisition — ${input.description}`,
       amount: input.amount,
       detail: `Disbursed against ${input.ref} · ${input.dept}`,
+      date: new Date().toISOString().slice(0, 10),
+      currency: 'UGX',
+      fundId: input.fundId,
+      budgetLine: input.budgetLine,
+      reference: input.ref,
     };
     expenses = [rec, ...expenses];
     const match = budgets.find((b) => input.dept.toLowerCase().includes(b.dept.toLowerCase()) || b.dept.toLowerCase().includes(input.dept.toLowerCase()));
@@ -227,4 +262,34 @@ export const financeService = {
   },
 
   getExportLog: (): FinanceExportLog[] => exportLogs,
+
+  // ── Funds (donor agreements) ──
+  getFunds: (): Fund[] => funds,
+  getFund: (id: string): Fund | undefined => funds.find((f) => f.id === id),
+  saveFund: (input: Omit<Fund, 'id' | 'createdAt' | 'status'> & { id?: string; status?: Fund['status'] }): Fund => {
+    const existing = input.id ? funds.find((f) => f.id === input.id) : undefined;
+    const fund: Fund = existing
+      ? { ...existing, ...input, id: existing.id, status: input.status ?? existing.status }
+      : { ...input, id: nextId('fund'), status: input.status ?? 'active', createdAt: new Date().toISOString() };
+    funds = existing ? funds.map((f) => (f.id === fund.id ? fund : f)) : [fund, ...funds];
+    saveFinance();
+    return fund;
+  },
+
+  /** Record new income or a payment. New entries apply at once; later changes go to the ED. */
+  addRecord: (type: 'income' | 'expense', input: Omit<FinanceRecord, 'id' | 'type'>): FinanceRecord => {
+    const rec: FinanceRecord = { ...input, id: nextId(type === 'income' ? 'inc' : 'exp'), type };
+    if (type === 'income') income = [rec, ...income];
+    else expenses = [rec, ...expenses];
+    saveFinance();
+    return rec;
+  },
+
+  /** Tag (or re-tag) a record to a fund and budget line */
+  tagRecord: (type: 'income' | 'expense', id: string, tag: { fundId: string; budgetLine?: string; party?: string }): void => {
+    const apply = (r: FinanceRecord) => (r.id === id ? { ...r, fundId: tag.fundId, budgetLine: tag.budgetLine ?? r.budgetLine, party: tag.party ?? r.party } : r);
+    if (type === 'income') income = income.map(apply);
+    else expenses = expenses.map(apply);
+    saveFinance();
+  },
 };

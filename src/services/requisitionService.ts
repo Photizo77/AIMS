@@ -19,6 +19,8 @@ export interface Requisition {
   lineItems: LineItem[]; attachments: Attachment[];
   edDecision?: { action: string; comment: string; date: string };
   disbursementRef?: string;
+  /** Donor fund this spend is charged to (finance fund accounting), or 'unrestricted' */
+  fundId?: string;
 }
 
 const MOCK_REQUISITIONS: Requisition[] = [
@@ -101,7 +103,7 @@ let reqCounter = 0;
 /** Create a new draft requisition (used by Finance and by project funding requests) */
 export function addRequisition(input: {
   title: string; dept: string; requester: string; amount: number;
-  purpose: string; budgetLine: string; lineItems?: LineItem[];
+  purpose: string; budgetLine: string; lineItems?: LineItem[]; fundId?: string;
 }): Requisition {
   reqCounter += 1;
   const req: Requisition = {
@@ -112,6 +114,7 @@ export function addRequisition(input: {
     amount: input.amount,
     purpose: input.purpose,
     budgetLine: input.budgetLine,
+    fundId: input.fundId,
     status: 'draft',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

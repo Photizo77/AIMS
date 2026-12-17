@@ -203,7 +203,9 @@ function FinanceRequisitionWorkspace({ userName }: { userName: string }) {
   const [detail, setDetail] = useState<Requisition | null>(null);
 
   // New requisition form (real creation)
-  const [cf, setCf] = useState({ title: '', dept: 'Finance', purpose: '', budgetLine: 'GL-5210 Office Supplies', link: '' });
+  const [cf, setCf] = useState({ title: '', dept: 'Finance', purpose: '', budgetLine: 'GL-5210 Office Supplies', link: '', fundId: '' });
+  const funds = financeService.getFunds().filter((f) => f.status === 'active');
+  const cfFund = funds.find((f) => f.id === cf.fundId);
   const [cfItems, setCfItems] = useState<{ item: string; qty: number; unitPrice: number }[]>([{ item: '', qty: 1, unitPrice: 0 }]);
   const cfTotal = cfItems.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.unitPrice) || 0), 0);
   const setCfItem = (idx: number, patch: Partial<{ item: string; qty: number; unitPrice: number }>) =>
@@ -221,10 +223,11 @@ function FinanceRequisitionWorkspace({ userName }: { userName: string }) {
       amount: lineItems.reduce((s, l) => s + l.total, 0),
       purpose: cf.purpose.trim() || (cf.link.trim() ? `Linked to: ${cf.link.trim()}` : 'Funding request'),
       budgetLine: cf.budgetLine,
+      fundId: cf.fundId || undefined,
       lineItems,
     });
     setShowCreateForm(false);
-    setCf({ title: '', dept: 'Finance', purpose: '', budgetLine: 'GL-5210 Office Supplies', link: '' });
+    setCf({ title: '', dept: 'Finance', purpose: '', budgetLine: 'GL-5210 Office Supplies', link: '', fundId: '' });
     setCfItems([{ item: '', qty: 1, unitPrice: 0 }]);
     addNotification({ title: 'Requisition Created', message: `${req.id} saved with status "Pending Finance Review".`, type: 'info' });
     showToast({ title: 'Requisition Created', message: `${req.id} saved as a draft (Pending Finance Review).`, type: 'success' });
@@ -354,9 +357,18 @@ function FinanceRequisitionWorkspace({ userName }: { userName: string }) {
               </select>
             </div>
             <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Budget Code</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Charged to (fund)</label>
+              <select value={cf.fundId} onChange={(e) => { const f = funds.find((x) => x.id === e.target.value); setCf({ ...cf, fundId: e.target.value, budgetLine: f?.lines[0]?.name ?? 'GL-5210 Office Supplies' }); }} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                <option value="">Unrestricted (ARDHI's own money)</option>
+                {funds.map((f) => <option key={f.id} value={f.id}>{f.name} — {f.donor}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Budget line</label>
               <select value={cf.budgetLine} onChange={(e) => setCf({ ...cf, budgetLine: e.target.value })} className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white">
-                <option>GL-5210 Office Supplies</option><option>GL-5220 Communications</option><option>GL-5230 Training</option><option>GL-5315 Field Equipment</option><option>GL-5421 R&amp;D Equipment</option>
+                {cfFund && cfFund.lines.length > 0
+                  ? cfFund.lines.map((l) => <option key={l.id} value={l.name}>{l.name}</option>)
+                  : <><option>GL-5210 Office Supplies</option><option>GL-5220 Communications</option><option>GL-5230 Training</option><option>GL-5315 Field Equipment</option><option>GL-5421 R&amp;D Equipment</option></>}
               </select>
             </div>
             <div className="md:col-span-2">
@@ -552,7 +564,7 @@ function EDApprovalQueue() {
     if (action === 'approved') {
       // Record the commitment in finance: expense created + department budget reduced.
       const rec = requisitions.find((x) => x.id === id);
-      if (rec) financeService.recordRequisitionExpense({ amount: rec.amount, dept: rec.dept, description: rec.title, ref: rec.id });
+      if (rec) financeService.recordRequisitionExpense({ amount: rec.amount, dept: rec.dept, description: rec.title, ref: rec.id, fundId: rec.fundId, budgetLine: rec.fundId ? rec.budgetLine : undefined });
       addNotification({ title: 'Requisition Approved', message: `${id} approved → expense recorded, budget updated; Finance to process disbursement.`, type: 'success', link: '/approvals', actionUrl: '/approvals' });
       showToast({ title: 'Approved', message: `${id} approved → routed to Finance for disbursement.`, type: 'success' });
     } else if (action === 'returned') {
