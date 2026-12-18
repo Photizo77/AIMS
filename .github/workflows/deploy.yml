@@ -59,8 +59,7 @@ jobs:
       - run: npm ci
 
       - name: Lint
-        # Warnings are shown but do not block a deploy; errors still fail the run.
-        run: npx eslint . --ext ts,tsx --report-unused-disable-directives
+        run: npm run lint
 
       - name: Build
         run: npm run build
