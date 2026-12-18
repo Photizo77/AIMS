@@ -20,6 +20,7 @@ import { GrantHistory } from '@/components/grants/GrantHistory';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 import { CURRENCIES, CurrencySelect, formatMoney, grantMoney, sumGrants, useDisplayCurrency, type Currency } from '@/lib/currency';
 import { KpiTiles } from '@/components/dashboard/ExecVisuals';
+import { readCallDocument, readCallIntoGrant } from '@/lib/grantCall';
 
 
 // Roles that see the FULL org-wide pipeline on this page
@@ -54,6 +55,8 @@ export function Grants() {
   const [cur] = useDisplayCurrency();
   const [showAdd, setShowAdd] = useState(false);
   const [newGrant, setNewGrant] = useState({ title: '', funder: '', pillar: '', description: '', deadline: '', amount: '', currency: 'USD' as Currency, assignMe: true });
+  const [callLink, setCallLink] = useState('');
+  const [callFile, setCallFile] = useState<File | null>(null);
 
   // Import the live grant opportunity watchlist (Horizon Europe + ARDHI tracker)
   function handleImportWatchlist() {
@@ -173,11 +176,29 @@ export function Grants() {
       deadline: newGrant.deadline,
       amountRequested: amount,
       currency: newGrant.currency,
+      link: callLink,
       handler: assignMe ? user.name : 'Unassigned',
       createdBy: user.name,
     });
     setShowAdd(false);
     setNewGrant({ title: '', funder: '', pillar: '', description: '', deadline: '', amount: '', currency: 'USD', assignMe: true });
+    // Read the call straight away (document first, else the link) — runs in the background.
+    const file = callFile, link = callLink.trim();
+    setCallFile(null); setCallLink('');
+    if (file || /^https?:\/\//i.test(link)) {
+      void (async () => {
+        try {
+          const input = file ? { text: await readCallDocument(file) } : { url: link };
+          const out = await readCallIntoGrant(created.id, input, user.name);
+          showToast(out.ok
+            ? { title: 'Call read', message: `${created.title}: summary, ${out.info.eligibility.length} eligibility rule(s)${out.info.deadline ? ` and deadline ${out.info.deadline}` : ''}.`, type: 'success' }
+            : { title: "Couldn't read the call", message: out.error, type: 'error' });
+        } catch (e) {
+          grantService.setCallStatus(created.id, 'failed', (e as Error).message);
+          showToast({ title: "Couldn't read the call", message: (e as Error).message, type: 'error' });
+        }
+      })();
+    }
     showToast({ title: 'Grant Added', message: `"${created.title}" added to the shared pipeline${assignMe ? ' — assigned to you.' : ' — leave it open for the team to claim.'}`, type: 'success' });
     navigate(`/grants/${created.id}`);
   };
@@ -427,6 +448,16 @@ export function Grants() {
                     </select>
                     <input value={newGrant.amount} onChange={(e) => setNewGrant((s) => ({ ...s, amount: e.target.value }))} placeholder="e.g. 150,000" className="flex-1 min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
                   </div>
+                </label>
+              </div>
+              <div className="rounded-xl border border-[#BFE3CF] bg-[#F4FAF6] p-3 space-y-2">
+                <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><span className="material-symbols-outlined text-[16px] text-[#0F6B3E]">auto_awesome</span>The call — AI reads it as soon as you save</p>
+                <p className="text-[11px] font-semibold text-slate-600">Add the link to the call or attach the call document. AIMS pulls out a summary, who is eligible and the deadline, and puts them on the grant.</p>
+                <input value={callLink} onChange={(e) => setCallLink(e.target.value)} placeholder="https://… link to the call" aria-label="Link to the call" className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white" />
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                  <span className="px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-bold cursor-pointer">Attach call document</span>
+                  <input type="file" accept=".pdf,.docx,.txt,.md" className="sr-only" onChange={(e) => setCallFile(e.target.files?.[0] ?? null)} />
+                  <span className="truncate">{callFile ? callFile.name : 'PDF, Word or text'}</span>
                 </label>
               </div>
               <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-lg border border-slate-100 cursor-pointer">

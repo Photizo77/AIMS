@@ -6,7 +6,7 @@
 //           (submitted ⇄ drafting on ED request-changes)
 // ============================================================
 
-import { MOCK_GRANTS, type GrantRecord } from '@/data/grants';
+import { MOCK_GRANTS, type GrantRecord, type GrantCallInfo } from '@/data/grants';
 import { GRANT_OPPORTUNITIES, toIsoDate, titleFromLink } from '@/data/grantOpportunities';
 import { loadJSON, saveJSON, STORAGE_KEYS, demoMode, onStoreReplaced } from '@/lib/storage';
 
@@ -162,6 +162,7 @@ export const grantService = {
     deadline: string;
     amountRequested: number;
     currency?: 'USD' | 'EUR' | 'UGX';
+    link?: string;
     /** Who the grant starts with — assign to self or leave 'Unassigned' for the team to pick up */
     handler: string;
     createdBy: string;
@@ -178,6 +179,7 @@ export const grantService = {
       deadline: input.deadline,
       amountRequested: input.amountRequested || 0,
       currency: input.currency,
+      link: input.link?.trim() || undefined,
       description: input.description?.trim() || undefined,
       milestones: [],
       activity: [{ id: nextId('a'), actor: input.createdBy, action: `Added a new grant opportunity to the shared pipeline (${input.funder.trim()})`, timestamp: now }],
@@ -230,6 +232,32 @@ export const grantService = {
     addActivity(g, actor, from ? `Reassigned the grant from ${from} to ${handler}` : `Assigned the grant to ${handler}`);
     saveGrants();
     return g;
+  },
+
+  /** The AI's reading of the call (summary, eligibility, deadline) */
+  setCallInfo: (grantId: string, info: GrantCallInfo, actor: string): GrantRecord | undefined => {
+    const g = grants.find((x) => x.id === grantId);
+    if (!g) return undefined;
+    g.callInfo = info;
+    g.callStatus = undefined;
+    g.callError = undefined;
+    addActivity(g, actor, `AI read the call: ${info.eligibility.length} eligibility rule(s)${info.deadline ? `, deadline ${info.deadline}` : ', no exact deadline stated'}`);
+    saveGrants();
+    return g;
+  },
+  setCallStatus: (grantId: string, status: 'reading' | 'failed', error?: string): void => {
+    const g = grants.find((x) => x.id === grantId);
+    if (!g) return;
+    g.callStatus = status;
+    g.callError = error;
+    saveGrants();
+  },
+  setDeadline: (grantId: string, deadline: string, actor: string): void => {
+    const g = grants.find((x) => x.id === grantId);
+    if (!g || g.deadline === deadline) return;
+    addActivity(g, actor, `Deadline changed from ${g.deadline || 'none'} to ${deadline}`);
+    g.deadline = deadline;
+    saveGrants();
   },
 
   /** START DRAFTING — Identified → Drafting (writer begins work) */

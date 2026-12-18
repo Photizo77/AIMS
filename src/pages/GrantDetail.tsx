@@ -19,6 +19,7 @@ import { openFlagForED } from '@/components/grants/FlagForEDModal';
 import { grantRiskScore, draftProblemStatement } from '@/lib/aiEngine';
 import { ProposalWorkspace } from '@/components/grants/ProposalWorkspace';
 import { ProposalDocument } from '@/components/grants/ProposalDocument';
+import { CallAtAGlance } from '@/components/grants/CallAtAGlance';
 import { grantMoney, grantCurrency, useDisplayCurrency } from '@/lib/currency';
 
 type TabKey = 'overview' | 'document' | 'proposal' | 'checklist' | 'documents' | 'comments' | 'activity';
@@ -421,6 +422,7 @@ export function GrantDetail() {
           {/* Overview */}
           {activeTab === 'overview' && (
             <div className="space-y-4">
+              <CallAtAGlance grantId={grant.id} onDeadline={(d) => setGrant((g) => (g ? { ...g, deadline: d } : g))} />
               <p className="text-sm text-slate-700 leading-relaxed">{grant.description || 'No description provided for this grant yet.'}</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-100">
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-100"><p className="text-[10px] font-bold text-slate-500 uppercase">Deadline</p><p className="text-sm font-bold text-slate-900 mt-0.5">{formatDate(grant.deadline)}</p></div>

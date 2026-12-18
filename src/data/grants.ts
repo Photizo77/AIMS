@@ -6,11 +6,31 @@ export interface GrantActivity { id: string; actor: string; action: string; time
 export interface GrantDocument { id: string; title: string; fileType: string; size: string; uploadedBy: string; uploadedAt: string; version: number; }
 export interface GrantComment { id: string; author: string; role: string; content: string; timestamp: string; }
 
+export interface GrantCallInfo {
+  summary: string | null;
+  eligibility: string[];
+  eligibleApplicants: string | null;
+  deadline: string | null;
+  deadlineText: string | null;
+  funder: string | null;
+  title: string | null;
+  amount: string | null;
+  currency: string | null;
+  requiredDocuments: string[];
+  extractedAt: string;
+  source: 'link' | 'document';
+  model: string;
+}
+
 export interface GrantRecord {
   id: string; title: string; funder: string; pillar: string; handler: string; contributors: string[];
   stage: GrantStage; deadline: string; amountRequested: number; amountAwarded?: number;
   /** Currency the amounts are in (USD, EUR or UGX). Unset on older grants — see lib/currency grantCurrency */
   currency?: 'USD' | 'EUR' | 'UGX';
+  /** What the AI read from the call (link or document) */
+  callInfo?: GrantCallInfo;
+  callStatus?: 'reading' | 'failed';
+  callError?: string;
   milestones: GrantMilestone[];
   activity: GrantActivity[];
   description?: string;
