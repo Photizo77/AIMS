@@ -17,3 +17,7 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Local-only sign-in details (never commit)
+docs/*.local.md
+docs/DEMO_LOGINS.md
