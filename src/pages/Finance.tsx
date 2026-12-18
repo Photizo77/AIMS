@@ -269,15 +269,15 @@ export function Finance() {
             title: `${flags.length} requisition line item(s) priced above market average`,
             detail: flags.map((f) => `${f.item}: UGX ${f.amount.toLocaleString()} vs market avg UGX ${f.marketAvg.toLocaleString()} (+${f.deltaPct}%)`).join('; ') + '. Flag for ED review before approval.',
           });
-        } else {
-          insights.push({ id: 'fin-price-ok', module: 'finance', severity: 'success', title: 'No price anomalies detected', detail: 'Recent line items are within market ranges.' });
+        } else if (liveLines.length > 0) {
+          insights.push({ id: 'fin-price-ok', module: 'finance', severity: 'success', title: 'No price anomalies detected', detail: `${liveLines.length} requisition line item(s) checked against market prices.` });
         }
         const forecast = cashFlowForecast();
         insights.push({
           id: 'fin-cash',
           module: 'finance',
-          severity: forecast.gapWarning ? 'warning' : 'success',
-          title: `Cash flow forecast — ${forecast.monthsOfRunway} months of runway`,
+          severity: !forecast.hasData ? 'info' : forecast.gapWarning ? 'warning' : 'success',
+          title: forecast.hasData ? `Cash flow forecast — about ${forecast.monthsOfRunway} months of runway at the current pace` : 'Cash flow forecast — not enough data yet',
           detail: forecast.detail,
         });
         return <AIPanel title="AI Insights — Anomaly Detection & Forecast" insights={insights} />;
@@ -320,7 +320,7 @@ export function Finance() {
           </div>
           <div className="p-3 rounded-xl bg-aims-mint/30 border border-aims-mint/40">
             <p className="text-[10px] font-bold text-aims-navy uppercase tracking-wider">Cash Runway</p>
-            <p className="text-lg font-extrabold text-slate-900 mt-0.5">~{Math.round(forecast.monthsOfRunway * 30)} days</p>
+            <p className="text-lg font-extrabold text-slate-900 mt-0.5">{forecast.hasData ? `~${Math.round(forecast.monthsOfRunway * 30)} days` : "Not enough data"}</p>
             <p className="text-[10px] text-slate-500">{forecast.gapWarning ? 'gap warning active' : 'sustainable burn'}</p>
           </div>
         </div>
@@ -402,7 +402,7 @@ export function Finance() {
               const topChannel = incomeByChannel[0];
               return (
                 <>
-                  <strong>{topUtil?.dept ?? 'Finance'}</strong> at {topUtil?.pct ?? 0}% budget utilization with {Math.round(forecast.monthsOfRunway * 30)} days of runway{topUtil && topUtil.variance < 0 ? <> — <strong>{fmtUSD(Math.abs(topUtil.variance))} over budget</strong></> : ''}. {topChannel ? <><strong>{topChannel.channel} income</strong> leading at {fmtMoney(topChannel.amount)} this period</> : 'No income recorded this period'}. Forecast burn of {fmtMoney(Math.round(forecast.monthlyBurn / 22))}/day {forecast.gapWarning ? <strong>— gap warning: burn exceeds inflow, review committed requisitions.</strong> : 'is within sustainable inflow — reserve building on track.'}
+                  <strong>{topUtil?.dept ?? 'Finance'}</strong> at {topUtil?.pct ?? 0}% budget utilization{forecast.hasData ? ` with about ${Math.round(forecast.monthsOfRunway * 30)} days of runway` : ' — not enough records yet for a runway estimate'}{topUtil && topUtil.variance < 0 ? <> — <strong>{fmtUSD(Math.abs(topUtil.variance))} over budget</strong></> : ''}. {topChannel ? <><strong>{topChannel.channel} income</strong> leading at {fmtMoney(topChannel.amount)} this period</> : 'No income recorded this period'}. Forecast burn of {fmtMoney(Math.round(forecast.monthlyBurn / 22))}/day {forecast.gapWarning ? <strong>— gap warning: burn exceeds inflow, review committed requisitions.</strong> : 'is within sustainable inflow — reserve building on track.'}
                 </>
               );
             })()}
@@ -581,7 +581,7 @@ export function Finance() {
           <div className="space-y-4">
             <div className={cn('p-3 rounded-lg border', forecast.gapWarning ? 'bg-red-50 border-red-200' : 'bg-aims-green/5 border-aims-green/20')}>
               <p className={cn('text-[10px] font-bold uppercase tracking-wider mb-1', forecast.gapWarning ? 'text-red-600' : 'text-aims-green')}>Cash Runway</p>
-              <p className="text-2xl font-extrabold text-slate-900">~{Math.round(forecast.monthsOfRunway * 30)} days</p>
+              <p className="text-2xl font-extrabold text-slate-900">{forecast.hasData ? `~${Math.round(forecast.monthsOfRunway * 30)} days` : "Not enough data"}</p>
               <p className="text-[10px] text-slate-500 mt-0.5">At current burn rate of {fmtMoney(Math.round(forecast.monthlyBurn / 22))}/day · {forecast.detail}</p>
             </div>
             <div className="p-3 bg-aims-orange/5 rounded-lg border border-aims-orange/20">

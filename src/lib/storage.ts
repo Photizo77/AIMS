@@ -31,6 +31,7 @@ export const STORAGE_KEYS = {
   flags: 'aims_flags',
   formSubmissions: 'aims_form_submissions',
   teamTasks: 'aims_team_tasks',
+  procurement: 'aims_procurement',
 } as const;
 
 // ── Store reload hooks ──

@@ -26,6 +26,7 @@ import { HR } from '@/pages/HR';
 import { Grants } from '@/pages/Grants';
 import { GrantDetail } from '@/pages/GrantDetail';
 import { Finance } from '@/pages/Finance';
+import { FinanceHub } from '@/pages/FinanceHub';
 import { Procurement } from '@/pages/Procurement';
 import { Approvals } from '@/pages/Approvals';
 import { Documents } from '@/pages/Documents';
@@ -78,7 +79,7 @@ export function App() {
                 <Route path="/hr/:userId" element={<ProtectedRoute module="hr_admin"><HR /></ProtectedRoute>} />
                 <Route path="/grants" element={<ProtectedRoute module="grants"><Grants /></ProtectedRoute>} />
                 <Route path="/grants/:grantId" element={<ProtectedRoute module="grants"><GrantDetail /></ProtectedRoute>} />
-                <Route path="/finance" element={<ProtectedRoute module="finance"><Finance /></ProtectedRoute>} />
+                <Route path="/finance" element={<ProtectedRoute module="finance"><FinanceHub /></ProtectedRoute>} />
                 <Route path="/finance/analytics" element={<ProtectedRoute module="finance"><Finance /></ProtectedRoute>} />
                 <Route path="/procurement" element={<ProtectedRoute module="procurement"><Procurement /></ProtectedRoute>} />
                 <Route path="/approvals" element={<ProtectedRoute module="approvals"><Approvals /></ProtectedRoute>} />

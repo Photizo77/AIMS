@@ -312,18 +312,22 @@ export function requisitionPriceFlags(lineItems: { item: string; unit: string; t
 }
 
 /** Cash-flow forecast from actual income/expenditure + grant pipeline */
-export function cashFlowForecast(): { monthlyBurn: number; monthsOfRunway: number; gapWarning: boolean; detail: string } {
+export function cashFlowForecast(): { monthlyBurn: number; monthsOfRunway: number; gapWarning: boolean; hasData: boolean; detail: string } {
   const income = financeService.totalIncome();
   const expense = financeService.totalExpense();
-  const monthlyBurn = expense / 8; // YTD ~8 months (Jan-Aug)
-  const monthlyInflow = income / 8;
-  const cash = 5200000; // liquid cash position (USD, per finance persona)
-  const monthsOfRunway = monthlyBurn > 0 ? Math.round((cash / monthlyBurn) * 10) / 10 : 99;
-  const gapWarning = monthlyBurn > monthlyInflow;
+  // Only recorded money: no invented balance, no runway claim without spending on record.
+  const hasData = income > 0 && expense > 0;
+  const months = Math.max(1, new Date().getMonth() + 1);
+  const monthlyBurn = expense / months;
+  const monthlyInflow = income / months;
+  const cash = income - expense;
+  const monthsOfRunway = hasData && monthlyBurn > 0 ? Math.max(0, Math.round((cash / monthlyBurn) * 10) / 10) : 0;
+  const gapWarning = hasData && monthlyBurn > monthlyInflow;
+  if (!hasData) return { monthlyBurn, monthsOfRunway, gapWarning: false, hasData, detail: 'Not enough data yet — record income and payments to see a forecast.' };
   const gapDetail = gapWarning
     ? `Burn ($${(monthlyBurn / 1000).toFixed(0)}K/mo) exceeds inflow ($${(monthlyInflow / 1000).toFixed(0)}K/mo) — liquidity gap likely within 3-6 months unless new disbursements land.`
     : `Burn ($${(monthlyBurn / 1000).toFixed(0)}K/mo) is below inflow ($${(monthlyInflow / 1000).toFixed(0)}K/mo) — cash position is sustainable.`;
-  return { monthlyBurn, monthsOfRunway, gapWarning, detail: gapDetail };
+  return { monthlyBurn, monthsOfRunway, gapWarning, hasData, detail: gapDetail };
 }
 
 // ─────────────────────────────────────────────

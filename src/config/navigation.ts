@@ -76,8 +76,11 @@ const SYS_ADMIN_NAV_ITEMS: NavItem[] = [
 
 const FINANCE_NAV_ITEMS: NavItem[] = [
   { title: 'Dashboard', href: '/dashboard', icon: 'dashboard', roles: ['FINANCE'] },
-  { title: 'Requisition Queue', href: '/approvals', icon: 'request_quote', roles: ['FINANCE'] },
-  { title: 'Cash Flow Analytics', href: '/finance/analytics', icon: 'account_balance', roles: ['FINANCE'] },
+  { title: 'Records', href: '/finance', icon: 'receipt_long', roles: ['FINANCE'] },
+  { title: 'Grants & donors', href: '/finance?tab=funds', icon: 'volunteer_activism', roles: ['FINANCE'] },
+  { title: 'Requisitions', href: '/approvals', icon: 'request_quote', roles: ['FINANCE'] },
+  { title: 'Procurement', href: '/procurement', icon: 'local_shipping', roles: ['FINANCE'] },
+  { title: 'Reports', href: '/reports', icon: 'summarize', roles: ['FINANCE'] },
   { title: 'My Attendance', href: '/attendance', icon: 'schedule', roles: ['FINANCE'] },
   { title: 'Feed', href: '/feed', icon: 'feed', roles: ['FINANCE'] },
   { title: 'Email', href: '/email', icon: 'mail', roles: ['FINANCE'] },

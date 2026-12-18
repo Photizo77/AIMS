@@ -4,6 +4,8 @@ import { useNotifications } from '@/context/NotificationContext';
 import { cn } from '@/lib/utils';
 import { PageHero } from '@/components/ui/PageHero';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
+import { loadJSON, saveJSON, STORAGE_KEYS } from '@/lib/storage';
+import { useLiveData } from '@/lib/useLiveData';
 
 interface Vendor {
   id: string;
@@ -59,19 +61,20 @@ export function Procurement() {
     showToast({ title: 'PO Updated', message: `${id} marked as ${status}.`, type: 'success' });
   };
 
-  const [vendors, setVendors] = useState<Vendor[]>([
-    { id: 'v1', name: 'AgroTech Solutions Ltd', category: 'Agricultural Equipment', contact: 'John Mwangi', email: 'john@agrotech.ug', status: 'active', rating: 4.8 },
-    { id: 'v2', name: 'Gulu Office Supplies', category: 'Office Supplies', contact: 'Mary Akello', email: 'mary@guluoffice.ug', status: 'active', rating: 4.5 },
-    { id: 'v3', name: 'Kampala IT Hub', category: 'IT Equipment', contact: 'Peter Okello', email: 'peter@kampalait.ug', status: 'active', rating: 4.9 },
-    { id: 'v4', name: 'Field Gear Uganda', category: 'Field Equipment', contact: 'Sarah Namukasa', email: 'sarah@fieldgear.ug', status: 'pending', rating: 0 },
-  ]);
-
-  const [pos, setPOs] = useState<PurchaseOrder[]>([
-    { id: 'PO-2026-045', vendor: 'AgroTech Solutions Ltd', amount: 11500000, date: '2026-08-22', status: 'sent', items: 'Solar Irrigation Sensors (50x), Flow Meters (20x)' },
-    { id: 'PO-2026-044', vendor: 'Kampala IT Hub', amount: 6800000, date: '2026-08-20', status: 'received', items: 'Samsung Galaxy Tab A9 (10x)' },
-    { id: 'PO-2026-043', vendor: 'Gulu Office Supplies', amount: 2100000, date: '2026-08-18', status: 'paid', items: 'Workshop Printing & Stationery' },
-    { id: 'PO-2026-042', vendor: 'Field Gear Uganda', amount: 4100000, date: '2026-08-15', status: 'draft', items: 'Garmin GPSMAP 67i (5x)' },
-  ]);
+  // Saved to aims_procurement (synced to the server for Finance, ED, CD and System Admin).
+  useLiveData();
+  type ProcStore = { vendors?: Vendor[]; pos?: PurchaseOrder[] };
+  const store = loadJSON<ProcStore>(STORAGE_KEYS.procurement, {});
+  const vendors: Vendor[] = store.vendors ?? [];
+  const pos: PurchaseOrder[] = store.pos ?? [];
+  const setVendors = (u: Vendor[] | ((prev: Vendor[]) => Vendor[])) => {
+    const cur = loadJSON<ProcStore>(STORAGE_KEYS.procurement, {});
+    saveJSON(STORAGE_KEYS.procurement, { ...cur, vendors: typeof u === 'function' ? u(cur.vendors ?? []) : u });
+  };
+  const setPOs = (u: PurchaseOrder[] | ((prev: PurchaseOrder[]) => PurchaseOrder[])) => {
+    const cur = loadJSON<ProcStore>(STORAGE_KEYS.procurement, {});
+    saveJSON(STORAGE_KEYS.procurement, { ...cur, pos: typeof u === 'function' ? u(cur.pos ?? []) : u });
+  };
 
   const getStatusBadge = (status: string) => {
     const styles: Record<string, string> = {
@@ -260,7 +263,7 @@ export function Procurement() {
           }} className="space-y-3">
             <div>
               <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Vendor Name</label>
-              <input name="name" type="text" required placeholder="e.g., AgroTech Solutions Ltd" className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
+              <input name="name" type="text" required placeholder="e.g., Kampala Supplies Ltd" className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aims-navy/30" />
             </div>
             <div>
               <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Category</label>

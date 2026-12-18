@@ -96,7 +96,8 @@ export function FunnelChart({ stages, onStage }: { stages: FunnelStage[]; onStag
 export interface DonutSlice { label: string; value: number }
 
 /** Donut with stepped greens and a centre total */
-export function GreenDonut({ slices, centerLabel, empty }: { slices: DonutSlice[]; centerLabel: string; empty: string }) {
+export function GreenDonut({ slices, centerLabel, empty, format }: { slices: DonutSlice[]; centerLabel: string; empty: string; format?: (n: number) => string }) {
+  const fmt = format ?? ((n: number) => String(n));
   const total = slices.reduce((s, d) => s + d.value, 0);
   const r = 36, c = 2 * Math.PI * r;
   let offset = 0;
@@ -113,7 +114,7 @@ export function GreenDonut({ slices, centerLabel, empty }: { slices: DonutSlice[
             return el;
           })}
         </g>
-        <text x="50" y="50" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">{total}</text>
+        <text x="50" y="50" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">{fmt(total)}</text>
         <text x="50" y="63" textAnchor="middle" fontSize="7" fontWeight="600" fill="#64748b">{centerLabel}</text>
       </svg>
       <ul className="space-y-1.5 min-w-0">
@@ -121,7 +122,7 @@ export function GreenDonut({ slices, centerLabel, empty }: { slices: DonutSlice[
           <li key={s.label} className="flex items-center gap-2 text-xs">
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: donutFill(i) }} />
             <span className="font-semibold text-slate-600 truncate">{s.label}</span>
-            <span className="font-bold text-slate-900 ml-auto pl-2">{s.value}</span>
+            <span className="font-bold text-slate-900 ml-auto pl-2">{fmt(s.value)}</span>
           </li>
         ))}
       </ul>
