@@ -60,7 +60,6 @@ export function SystemPanel() {
   });
   const recorded = data.history.length;
   const upDays = data.history.filter((h) => Object.values(h.services).every((v) => v !== 'down')).length;
-  const uptime = recorded ? Math.round((upDays / recorded) * 1000) / 10 : 100;
 
   const hours = data.signIns.hours.slice(6, 20);
   const maxH = Math.max(1, ...hours.map((h) => h.ok + h.failed));
@@ -70,7 +69,7 @@ export function SystemPanel() {
   return (
     <div className="space-y-6">
       <KpiTiles tiles={[
-        { label: 'Uptime', value: `${uptime}%`, sub: recorded ? `over ${recorded} recorded day${recorded === 1 ? '' : 's'}` : 'recording starts today', icon: 'monitor_heart', onClick: () => navigate('/analytics') },
+        { label: 'Days without an outage', value: recorded ? `${upDays} of ${recorded}` : '—', sub: recorded ? 'recorded days, last 30' : 'recording starts today', icon: 'monitor_heart', onClick: () => navigate('/analytics') },
         { label: 'Signed in today', value: data.signIns.signedInToday, sub: `of ${data.signIns.totalAccounts} active accounts`, icon: 'login', onClick: () => navigate('/user-management') },
         { label: 'Failed sign-ins', value: data.signIns.failed24h, sub: 'last 24 hours', icon: 'gpp_maybe', onClick: () => navigate('/rbac?tab=audit') },
         { label: 'Account requests', value: data.accounts.pending, sub: data.accounts.pending ? 'waiting for approval' : 'none waiting', icon: 'person_add', onClick: () => navigate('/user-management') },
