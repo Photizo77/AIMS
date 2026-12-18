@@ -1,115 +1,193 @@
-name: Deploy to Vercel (Production)
+name: Deploy (Contabo)
 
-# Explicit production deploy pipeline for AIMS.
+# AIMS → Contabo. One server, two isolated setups.
 #
-# Branch model (see DEPLOYMENT.md):
-#   dev  → testing. Vercel builds a PREVIEW deployment for every push; the
-#          preview job below mirrors that through the CLI when credentials
-#          exist. Nothing here touches production.
-#   main-production → production. Tested work from dev is merged into
-#          main-production, and this workflow promotes the build to the
-#          production domain. (main is no longer a production branch.)
+#   push to dev             → staging.aims-co.org + api-staging.aims-co.org   (automatic)
+#   push to main-production → www.aims-co.org     + api.aims-co.org           (waits for approval)
 #
-# Credentials are optional by design: without them this workflow records a
-# notice and exits green (Vercel's native Git integration still publishes the
-# production branch). With them it builds the artifact in CI and promotes it.
+# The deploy job only promotes a build that already passed CI (type-check, lint,
+# production build). The static app is uploaded as a tarball and unpacked into
+# /srv/aims/<env>/web/releases/<sha>; the `current` symlink is swapped atomically.
+# The API container, migrations and health gate are owned by the aims-backend
+# workflow, which runs the same release.sh on the same server.
 #
-# One-time setup (GitHub → Settings → Secrets and variables → Actions):
-#   VERCEL_TOKEN      Vercel dashboard → Account Settings → Tokens
-#   VERCEL_ORG_ID     `vercel teams ls` (or team page URL)
-#   VERCEL_PROJECT_ID `vercel projects ls`, or projectId in .vercel/project.json
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST        Contabo IP address
+#   DEPLOY_USER        deploy
+#   DEPLOY_SSH_KEY     private key for the deploy user
+#   DEPLOY_KNOWN_HOSTS output of `ssh-keyscan -H <host>`
 #
-# IMPORTANT (one click in Vercel): the project's *Production Branch* must be
-# `main-production`. If you rename production to another branch, also change the
-# trigger list below and Vercel → Project → Settings → Git → Production Branch.
+# Until DEPLOY_HOST exists the job records a notice and exits green, so the
+# pipeline is never red merely because the server is not switched on yet.
+#
+# Approval gate: the production job targets the GitHub `environment: production`.
+# Add yourself as a required reviewer (Settings → Environments → production) and
+# the run pauses there until you approve it.
 
 on:
   push:
-    branches: [main-production]
+    branches: [dev, main-production]
   workflow_dispatch:
     inputs:
       environment:
         description: 'Target environment'
         required: true
-        default: production
+        default: staging
         type: choice
-        options: [production, preview]
+        options: [staging, production]
 
-# Never let two production deploys race each other.
 concurrency:
-  group: production-deploy
+  # One deploy per environment; a newer push supersedes a queued one.
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
-    name: Build & deploy production
+  verify:
+    name: Verify (type-check + lint + build)
     runs-on: ubuntu-latest
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - name: Verify Vercel credentials
-        id: creds
-        run: |
-          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Vercel credentials detected — this run will deploy."
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "### Deploy skipped — credentials not configured"
-              echo ""
-              echo "Add these repository secrets (Settings → Secrets and variables → Actions):"
-              echo ""
-              echo "| Secret | Where to get it |"
-              echo "|---|---|"
-              echo "| \`VERCEL_TOKEN\` | Vercel → Account Settings → Tokens |"
-              echo "| \`VERCEL_ORG_ID\` | \`vercel teams ls\` |"
-              echo "| \`VERCEL_PROJECT_ID\` | \`vercel projects ls\` / \`.vercel/project.json\` |"
-              echo ""
-              echo "Production is still published by Vercel's native Git integration when \`dev\` is merged into \`main-production\`;"
-              echo "this job takes over the promotion once the secrets are present."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice title=Deploy skipped::Vercel secrets are not set — production continues via the Vercel Git integration."
-          fi
+      - uses: actions/checkout@v4
 
-      - name: Checkout repository
-        if: steps.creds.outputs.ready == 'true'
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        if: steps.creds.outputs.ready == 'true'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - name: Install dependencies
-        if: steps.creds.outputs.ready == 'true'
-        run: npm ci
+      - run: npm ci
 
-      - name: Pull Vercel project settings
-        if: steps.creds.outputs.ready == 'true'
-        run: npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
+      - name: Lint
+        # Warnings are shown but do not block a deploy; errors still fail the run.
+        run: npx eslint . --ext ts,tsx --report-unused-disable-directives
 
-      - name: Build production artifact
-        if: steps.creds.outputs.ready == 'true'
-        run: npx --yes vercel@latest build --prod --token "$VERCEL_TOKEN"
+      - name: Build
+        run: npm run build
 
-      - name: Deploy to production
-        id: deploy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ github.sha }}
+          path: dist
+          retention-days: 3
+          if-no-files-found: error
+
+  deploy-staging:
+    name: Deploy staging (dev)
+    needs: verify
+    if: github.ref_name == 'dev' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.aims-co.org
+    env:
+      AIMS_ENV: staging
+      API_BASE: https://api-staging.aims-co.org
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Check deploy credentials
+        id: creds
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "${{ secrets.DEPLOY_SSH_KEY }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Staging deploy skipped — Contabo credentials not configured"
+              echo ""
+              echo "Set repository secrets \`DEPLOY_HOST\`, \`DEPLOY_USER\`, \`DEPLOY_SSH_KEY\`, \`DEPLOY_KNOWN_HOSTS\`."
+              echo "The build below still verifies that the app compiles for staging."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Deploy skipped::Contabo secrets are not set yet."
+          fi
+
+      - name: Build app with the staging API address
+        run: npm ci && VITE_API_URL="$API_BASE" npm run build
+
+      - name: Package the build
+        run: tar -czf aims-web.tar.gz -C dist .
+
+      - name: Upload build to the server
         if: steps.creds.outputs.ready == 'true'
         run: |
-          url=$(npx --yes vercel@latest deploy --prebuilt --prod --token "$VERCEL_TOKEN")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          {
-            echo "### Production deployed"
-            echo ""
-            echo "Deployment: $url"
-            echo ""
-            echo "Commit: \`${GITHUB_SHA:0:8}\` · branch: \`${GITHUB_REF_NAME}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          scp -i ~/.ssh/id_deploy aims-web.tar.gz \
+            "${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}:/tmp/aims-web-${{ github.sha }}.tar.gz"
+
+      - name: Run the staging release (health-checked, auto-rollback)
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          scp -i ~/.ssh/id_deploy deploy/release.sh \
+            "${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}:/srv/aims/staging/release.sh"
+          ssh -i ~/.ssh/id_deploy "${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}" \
+            "chmod +x /srv/aims/staging/release.sh && /srv/aims/staging/release.sh staging ${{ github.sha }} - /tmp/aims-web-${{ github.sha }}.tar.gz"
+
+  deploy-production:
+    name: Deploy production (main-production → approval)
+    needs: verify
+    if: github.ref_name == 'main-production' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://www.aims-co.org
+    env:
+      AIMS_ENV: production
+      API_BASE: https://api.aims-co.org
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Check deploy credentials
+        id: creds
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "${{ secrets.DEPLOY_SSH_KEY }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Production deploy skipped — Contabo credentials not configured"
+              echo ""
+              echo "Set repository secrets \`DEPLOY_HOST\`, \`DEPLOY_USER\`, \`DEPLOY_SSH_KEY\`, \`DEPLOY_KNOWN_HOSTS\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Deploy skipped::Contabo secrets are not set yet."
+          fi
+
+      - name: Build app with the production API address
+        run: npm ci && VITE_API_URL="$API_BASE" npm run build
+
+      - name: Package the build
+        run: tar -czf aims-web.tar.gz -C dist .
+
+      - name: Upload and release to production
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          USER_="${{ secrets.DEPLOY_USER || 'deploy' }}"
+          HOST="${{ secrets.DEPLOY_HOST }}"
+          scp -i ~/.ssh/id_deploy aims-web.tar.gz "$USER_@$HOST:/tmp/aims-web-${{ github.sha }}.tar.gz"
+          scp -i ~/.ssh/id_deploy deploy/release.sh "$USER_@$HOST:/srv/aims/production/release.sh"
+          ssh -i ~/.ssh/id_deploy "$USER_@$HOST" \
+            "chmod +x /srv/aims/production/release.sh && /srv/aims/production/release.sh production ${{ github.sha }} - /tmp/aims-web-${{ github.sha }}.tar.gz"

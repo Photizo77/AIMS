@@ -1,0 +1,28 @@
+# /srv/aims/production/docker-compose.yml — AIMS production API on Contabo
+# Only the API runs in Docker; Caddy on the host serves the static app and
+# proxies api.aims-co.org → 127.0.0.1:3002.
+#
+# Managed by CI (deploy workflow). API_IMAGE is written to
+# /srv/aims/production/image.env so a rollback can re-point it at the previous tag.
+
+name: aims-production
+
+services:
+  api:
+    image: ${API_IMAGE:?API_IMAGE must be set in /srv/aims/production/image.env}
+    restart: unless-stopped
+    env_file:
+      - /srv/aims/production/api.env
+    ports:
+      - "127.0.0.1:3002:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

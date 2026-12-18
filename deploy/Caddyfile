@@ -1,0 +1,120 @@
+# /etc/caddy/Caddyfile — AIMS on Contabo
+# Caddy terminates TLS (automatic HTTPS) and serves the built app as static
+# files, reverse-proxying the API containers that Docker binds to localhost.
+#
+#   www.aims-co.org        → production web  (/srv/aims/production/web/current)
+#   aims-co.org            → redirect to www
+#   api.aims-co.org        → production API  (127.0.0.1:3002)
+#   staging.aims-co.org    → staging web     (/srv/aims/staging/web/current)
+#   api-staging.aims-co.org→ staging API     (127.0.0.1:3001)
+
+{
+	email               admin@aims-co.org
+	# Caddy stores its certificates here; owned by the caddy user.
+	storage             file_system /var/lib/caddy/.local/share/caddy
+}
+
+# ── Production web ───────────────────────────────────────────────────────────
+www.aims-co.org {
+	root * /srv/aims/production/web/current
+	encode zstd gzip
+
+	# SPA: every non-file route falls back to index.html
+	try_files {path} /index.html
+	file_server
+
+	# Hashed assets are immutable; index.html must never be cached.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html path / /index.html
+	header @html Cache-Control "no-cache, must-revalidate"
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		X-Frame-Options           "SAMEORIGIN"
+		Referrer-Policy           "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/production-web.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+aims-co.org {
+	redir https://www.aims-co.org{uri} permanent
+}
+
+# ── Production API ───────────────────────────────────────────────────────────
+api.aims-co.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3002 {
+		header_up X-Real-IP {remote_host}
+		health_uri /health
+		health_interval 30s
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/production-api.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+# ── Staging web ──────────────────────────────────────────────────────────────
+staging.aims-co.org {
+	root * /srv/aims/staging/web/current
+	encode zstd gzip
+	try_files {path} /index.html
+	file_server
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html path / /index.html
+	header @html Cache-Control "no-cache, must-revalidate"
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		# Staging must never be indexed
+		X-Robots-Tag              "noindex, nofollow, noarchive"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/staging-web.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+# ── Staging API ──────────────────────────────────────────────────────────────
+api-staging.aims-co.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3001 {
+		header_up X-Real-IP {remote_host}
+		health_uri /health
+		health_interval 30s
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		X-Robots-Tag              "noindex, nofollow, noarchive"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/staging-api.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}

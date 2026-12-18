@@ -73,7 +73,7 @@ export function ProposalDocument({ grantId }: { grantId: string }) {
       editor.current.innerHTML = clean(existing || starterHtml(grantId));
       setWords(countWords());
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [grantId]);
 
   const countWords = () => (editor.current?.innerText.trim().split(/\s+/).filter(Boolean).length ?? 0);

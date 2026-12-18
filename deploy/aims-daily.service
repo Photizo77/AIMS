@@ -1,0 +1,23 @@
+# /etc/systemd/system/aims-daily.service
+# Replaces the Vercel schedule "daily-notifications" (30 7 * * 1-5 Africa/Kampala).
+# Runs the notification job inside the production API container so it uses the
+# same image, environment file and database connection as the live server.
+[Unit]
+Description=AIMS daily notification run (production)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/aims/production
+# `exec` keeps the job in the running container's environment (api.env).
+ExecStart=/usr/bin/docker compose -f /srv/aims/production/docker-compose.yml exec -T api node dist/jobs/daily.js
+TimeoutStartSec=900
+User=deploy
+Group=deploy
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=aims-daily
+
+# To also run it for staging, copy this unit as aims-daily-staging.service and
+# point WorkingDirectory / -f at /srv/aims/staging (then enable a matching timer).

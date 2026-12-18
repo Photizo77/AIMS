@@ -1,0 +1,13 @@
+# /etc/systemd/system/aims-daily.timer
+# 07:30 Monday–Friday, Africa/Kampala — the exact schedule the Vercel schedule
+# used ("30 7 * * 1-5", timezone Africa/Kampala).
+[Unit]
+Description=Run the AIMS daily notification job (Mon–Fri 07:30 Kampala)
+
+[Timer]
+OnCalendar=Mon..Fri 07:30 Africa/Kampala
+Persistent=true
+Unit=aims-daily.service
+
+[Install]
+WantedBy=timers.target

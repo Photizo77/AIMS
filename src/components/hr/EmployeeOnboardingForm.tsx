@@ -183,7 +183,7 @@ export function EmployeeOnboardingModal() {
     };
     window.addEventListener('aims:employee-onboarding', handler);
     return () => window.removeEventListener('aims:employee-onboarding', handler);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // Generic row helpers for repeatable sections

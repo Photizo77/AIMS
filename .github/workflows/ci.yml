@@ -43,6 +43,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npx eslint . --ext ts,tsx --report-unused-disable-directives
+
       - name: Build (tsc + vite)
         run: npm run build
 
