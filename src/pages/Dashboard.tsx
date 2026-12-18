@@ -37,6 +37,7 @@ import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
 import { InnovationLeadPanel } from '@/components/innovations/InnovationLeadPanel';
 import { GrantsLeadPanel } from '@/components/grants/GrantsLeadPanel';
 import { FundDashboard } from '@/components/finance/FundDashboard';
+import { PeopleOpsDashboard } from '@/components/admin/PeopleOpsDashboard';
 import { CurrencySelect, formatMoney, grantMoney, sumGrants, useDisplayCurrency } from '@/lib/currency';
 import { MyTeamTasks } from '@/components/innovations/MyTeamTasks';
 
@@ -671,88 +672,10 @@ function EDDashboard() {
 }
 
 function AdminDashboard() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  useLiveData();
-  if (!user) return null;
-
-  const go = (path: string, tab?: string) => navigate(path, { state: tab ? { tab } : undefined });
-
-  // ── LIVE values only — every visual reads its store, empty until data exists ──
-  const pipeline = userOpsGet.onboardees();
-  const openHires = pipeline.filter((o) => o.steps.some((st) => !st.done));
-  const pendingForms = listPendingSubmissions().length;
-  const renewals = contractGet().filter((c) => c.status === 'expiring' || c.status === 'expired');
-  const openAnomalies = attendanceGet.anomalies().filter((x) => !x.resolved);
-  const leavePending = leaveGet.pending();
-  const directory = getDirectoryEntries();
-  const people = [...ACTIVE_STAFF.map((st) => ({ name: st.name, department: st.department })), ...directory.map((d) => ({ name: d.name, department: d.department }))];
-
-  // Onboarding funnel: everyone in the pipeline, by how far they have got
-  const stepDone = (id: string) => pipeline.filter((o) => o.steps.find((st) => st.id === id)?.done).length;
-  const funnel = [
-    { label: 'In onboarding', count: pipeline.length },
-    { label: 'Account provisioned', count: stepDone('s1') },
-    { label: 'Role assigned', count: stepDone('s2') },
-    { label: 'Credentials issued', count: stepDone('s3') },
-    { label: 'Equipment issued', count: stepDone('s4') },
-  ];
-  const byDept = Object.entries(people.reduce<Record<string, number>>((m, p) => { const k = p.department || 'Unassigned'; m[k] = (m[k] ?? 0) + 1; return m; }, {}))
-    .map(([label, value]) => ({ label, value })).sort((x, y) => y.value - x.value);
-  const checkIns = attendanceGet.history().filter((h) => h.checkIn && /^\d{1,2}:\d{2}/.test(h.checkIn)).map((h) => ({ date: h.date, time: h.checkIn }));
-
-  const attention = [
-    ...openHires.map((o) => ({ key: `ob-${o.id}`, title: o.name, sub: `Onboarding · ${o.steps.filter((st) => st.done).length}/${o.steps.length} steps done`, onClick: () => go('/user-management', 'onboarding') })),
-    ...renewals.map((c) => ({ key: `ct-${c.id}`, title: c.employeeName ?? 'Contract', sub: `Contract ${c.status}`, onClick: () => go('/hr', 'contracts') })),
-    ...leavePending.map((l) => ({ key: `lv-${l.id}`, title: l.name ?? 'Leave request', sub: 'Leave waiting for a decision', onClick: () => go('/hr', 'leave') })),
-    ...openAnomalies.map((x) => ({ key: `an-${x.id}`, title: x.name ?? 'Attendance', sub: 'Attendance anomaly', onClick: () => go('/attendance', 'anomalies') })),
-  ];
-
   return (
     <div className="space-y-6">
-      <PageHero title="Admin Dashboard" subtitle="People, onboarding, contracts and attendance" icon="admin_panel_settings" />
-
-      <KpiTiles tiles={[
-        { label: 'Pending onboarding', value: openHires.length, sub: openHires.length ? 'hires still in progress' : 'pipeline is clear', icon: 'person_add', onClick: () => go('/user-management', 'onboarding') },
-        { label: 'Forms to verify', value: pendingForms, sub: pendingForms ? 'employee forms waiting' : 'nothing waiting', icon: 'inbox', onClick: () => go('/user-management', 'onboarding') },
-        { label: 'Contracts expiring', value: renewals.length, sub: renewals.length ? 'renew or close out' : 'all current', icon: 'description', onClick: () => go('/hr', 'contracts') },
-        { label: 'Leave waiting', value: leavePending.length, sub: leavePending.length ? 'needs a decision' : 'nothing waiting', icon: 'event_available', onClick: () => go('/hr', 'leave') },
-      ]} />
-
-      <DashboardAiInsights scope="admin" title="Needs a look" onlyAttention />
-
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <VisualCard className="lg:col-span-3" title="Onboarding pipeline" subtitle="New hires by how far they've got" action={<GreenPill onClick={() => go('/user-management', 'onboarding')}>Open onboarding</GreenPill>}>
-          {pipeline.length === 0
-            ? <p className="text-xs font-semibold text-slate-400 py-8 text-center">New hires appear here once you start onboarding them.</p>
-            : <FunnelChart stages={funnel} onStage={() => go('/user-management', 'onboarding')} />}
-        </VisualCard>
-        <VisualCard className="lg:col-span-2" title="Headcount" subtitle="Staff by department">
-          <GreenDonut slices={byDept} centerLabel="staff" empty="Staff appear here once they're on file." />
-        </VisualCard>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <VisualCard title="Check-in pattern" subtitle="When staff check in, by weekday and hour" action={<GreenPill onClick={() => go('/attendance')}>Attendance</GreenPill>}>
-          <CheckInHeatmap checkIns={checkIns} empty="The pattern builds up as staff check in." />
-        </VisualCard>
-        <VisualCard title="Needs your attention" subtitle="Hires, contracts, leave and attendance">
-          {attention.length === 0 ? (
-            <p className="text-xs font-semibold text-slate-400 py-8 text-center">Nothing waiting on you right now.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {attention.slice(0, 8).map((it) => (
-                <li key={it.key}>
-                  <button onClick={it.onClick} className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 rounded-lg px-2 -mx-2">
-                    <span className="min-w-0"><span className="block text-sm font-bold text-slate-900 truncate">{it.title}</span><span className="block text-[11px] font-semibold text-slate-500">{it.sub}</span></span>
-                    <span className="material-symbols-outlined text-[18px] text-slate-300">chevron_right</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </VisualCard>
-      </div>
+      <PageHero title="Admin" subtitle="People, onboarding, contracts, attendance and equipment" icon="admin_panel_settings" />
+      <PeopleOpsDashboard />
     </div>
   );
 }
