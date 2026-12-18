@@ -220,6 +220,20 @@ export function apiListUsers(): Promise<ApiResult<ApiUser[]>> {
 
 export interface TeamMember { id: string; name: string; email: string; role: Role; department: string | null }
 /** Active innovators and heads of innovations (for task allocation). */
+export interface SystemOverview {
+  now: { database: 'up' | 'slow' | 'down'; storage: 'up' | 'slow' | 'down'; redis: string; dbMs: number };
+  history: { date: string; services: Record<string, 'up' | 'slow' | 'down'> }[];
+  signIns: { hours: { hour: number; ok: number; failed: number }[]; failed24h: number; signedInToday: number; totalAccounts: number };
+  accounts: { byRole: Record<string, number>; pending: number };
+  sync: { name: string; updatedAt: string }[];
+  events: { at: string; kind: string; detail: string; by?: string }[];
+  integrations: { googleSignIn: boolean; email: boolean; ai: boolean; storage: boolean; redis: string };
+}
+/** System Administrator only: health, sign-ins, security events, accounts, sync */
+export function apiSystemOverview(): Promise<ApiResult<SystemOverview>> {
+  return apiRequest<SystemOverview>('/admin/system/overview', { auth: true });
+}
+
 export function apiInnovationTeam(): Promise<ApiResult<TeamMember[]>> {
   return apiRequest<TeamMember[]>('/admin/team/innovations', { auth: true });
 }

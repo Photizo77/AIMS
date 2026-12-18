@@ -31,7 +31,7 @@ const PRIORITY_CHIP: Record<TaskPriority, string> = {
 const inTwoWeeks = () => new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
 const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-export function InnovationLeadPanel() {
+export function InnovationLeadPanel({ showTiles = true }: { showTiles?: boolean } = {}) {
   useLiveData();
   const { user } = useAuth();
   const { showToast } = useNotifications();
@@ -99,12 +99,14 @@ export function InnovationLeadPanel() {
 
   return (
     <div className="space-y-6">
-      <KpiTiles tiles={[
+      {showTiles && (
+        <KpiTiles tiles={[
         { label: 'Open team tasks', value: openTasks.length, sub: `${tasks.filter((t) => t.status === 'done').length} done`, icon: 'task_alt' },
         { label: 'Overdue', value: overdue.length, sub: overdue.length ? 'need a nudge' : 'all on time', icon: 'schedule' },
         { label: 'Proposals to review', value: toReview.length, sub: 'approve or send back', icon: 'rate_review', onClick: () => navigate('/tasks?review=1') },
         { label: 'Stalled projects', value: stalled.length, sub: '14+ days in one stage', icon: 'warning' },
       ]} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <VisualCard className="lg:col-span-2" title="Assign a task" subtitle="To a team member or yourself">

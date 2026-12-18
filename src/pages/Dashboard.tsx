@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { useLiveData } from '@/lib/useLiveData';
 import { loadJSON, saveJSON, STORAGE_KEYS, demoMode } from '@/lib/storage';
-import { exportCsv, exportTableAsPdf } from '@/lib/export';
+
 import { useRequisitions, mutateRequisitions, getAllRequisitions } from '@/services/requisitionService';
 import { attendanceGet } from '@/services/attendanceService';
 import { leaveGet } from '@/services/leaveService';
@@ -30,14 +30,14 @@ import { financeService } from '@/services/financeService';
 import { userOpsGet } from '@/services/userOpsService';
 import { inventoryGet } from '@/services/inventoryService';
 import { ACTIVE_STAFF } from '@/data/roster';
-import { DATA_VAULT_VERSION, DATA_VAULT_BASELINE } from '@/lib/storage';
 import { GRANT_STAGES, daysUntil } from '@/data/grants';
 import { KpiTiles, VisualCard, GreenPill, FunnelChart, GreenDonut, GreenBars, CheckInHeatmap } from '@/components/dashboard/ExecVisuals';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
-import { InnovationLeadPanel } from '@/components/innovations/InnovationLeadPanel';
 import { GrantsLeadPanel } from '@/components/grants/GrantsLeadPanel';
 import { FundDashboard } from '@/components/finance/FundDashboard';
 import { PeopleOpsDashboard } from '@/components/admin/PeopleOpsDashboard';
+import { SystemPanel } from '@/components/admin/SystemPanel';
+import { InnovationTeamView } from '@/components/innovations/InnovationTeamView';
 import { CurrencySelect, formatMoney, grantMoney, sumGrants, useDisplayCurrency } from '@/lib/currency';
 import { MyTeamTasks } from '@/components/innovations/MyTeamTasks';
 
@@ -74,139 +74,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   return (<div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm"><div className="mb-4"><h3 className="text-base font-bold text-slate-900">{title}</h3>{subtitle && <p className="text-xs font-semibold text-slate-500 mt-0.5">{subtitle}</p>}</div>{children}</div>);
 }
 
-
-interface SavedPreset { id: string; name: string; filters: Record<string, string>; }
-
-const PRESETS_KEY = 'aims_filter_presets';
-
-function loadSavedPresets(): SavedPreset[] {
-  try {
-    const raw = localStorage.getItem(PRESETS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as SavedPreset[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch { /* ignore */ }
-  return [];
-}
-
-interface AdvancedFilterBarProps {
-  dateLabel?: string; statusOptions: string[]; ownerOptions: string[];
-  showAmountRange?: boolean;
-  onFilterChange?: (filters: Record<string, string>) => void;
-  exportRows?: Record<string, unknown>[];
-  exportFileName?: string;
-}
-
-function AdvancedFilterBar({ dateLabel = 'Date', statusOptions, ownerOptions, showAmountRange = false, onFilterChange, exportRows, exportFileName = 'aims-export' }: AdvancedFilterBarProps) {
-  const { showToast } = useNotifications();
-  const [showPresets, setShowPresets] = useState(false);
-  const [presetName, setPresetName] = useState('');
-  const [savedPresets, setSavedPresets] = useState<SavedPreset[]>(() => loadSavedPresets());
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [activeCount, setActiveCount] = useState(0);
-
-  const update = (key: string, value: string) => {
-    const next = { ...filters, [key]: value };
-    setFilters(next);
-    setActiveCount(Object.values(next).filter(Boolean).length);
-    onFilterChange?.(next);
-  };
-
-  const clearAll = () => {
-    setFilters({});
-    setActiveCount(0);
-    onFilterChange?.({});
-  };
-
-  const runExport = (format: 'csv' | 'pdf') => {
-    const rows = exportRows ?? [];
-    if (rows.length === 0) {
-      showToast({ title: 'Nothing to Export', message: 'There are no records in this view to export.', type: 'error' });
-      return;
-    }
-    const cols = Object.keys(rows[0] ?? {});
-    const head = cols.map((c) => c.replace(/([A-Z])/g, ' $1').replace(/^./, (m) => m.toUpperCase()));
-    const body = rows.map((r) => cols.map((c) => {
-      const v = r[c];
-      if (v === null || v === undefined) return '';
-      return typeof v === 'object' ? JSON.stringify(v) : String(v);
-    }));
-    if (format === 'csv') {
-      exportCsv(exportFileName, rows);
-      showToast({ title: 'CSV Exported', message: `${rows.length} record(s) exported to ${exportFileName}.csv`, type: 'success' });
-    } else {
-      exportTableAsPdf(exportFileName.replace(/-/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()), head, body);
-      showToast({ title: 'Print Layout Ready', message: 'Choose "Save as PDF" in the print dialog.', type: 'success' });
-    }
-  };
-
-  const savePreset = () => {
-    const name = presetName.trim();
-    if (!name) { showToast({ title: 'Name Required', message: 'Enter a name for this preset.', type: 'error' }); return; }
-    if (activeCount === 0) { showToast({ title: 'No Filters Set', message: 'Set at least one filter before saving.', type: 'error' }); return; }
-    const preset: SavedPreset = { id: `p-${Date.now()}`, name, filters: { ...filters } };
-    const next = [...savedPresets, preset];
-    setSavedPresets(next);
-    try { localStorage.setItem(PRESETS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-    setPresetName('');
-    showToast({ title: 'Preset Saved', message: `"${name}" will re-apply your filters anytime.`, type: 'success' });
-  };
-
-  const applyPreset = (p: SavedPreset) => {
-    setFilters({ ...p.filters });
-    setActiveCount(Object.values(p.filters).filter(Boolean).length);
-    onFilterChange?.({ ...p.filters });
-    setShowPresets(false);
-    showToast({ title: 'Preset Applied', message: p.name, type: 'success' });
-  };
-
-  const deletePreset = (id: string) => {
-    const next = savedPresets.filter((p) => p.id !== id);
-    setSavedPresets(next);
-    try { localStorage.setItem(PRESETS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  };
-
-  const inputCls = 'w-full text-xs border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-aims-navy/30';
-
-  return (
-    <div className="mb-4 space-y-3">
-      <div className="flex flex-wrap gap-2 items-end">
-        <div className="flex-1 min-w-[180px]"><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Search</label><input type="text" placeholder="Title, description, ID…" value={filters.keyword ?? ''} onChange={(e) => update('keyword', e.target.value)} className={inputCls} /></div>
-        <div className="min-w-[140px]"><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">{dateLabel}</label><select value={filters.date ?? ''} onChange={(e) => update('date', e.target.value)} className={inputCls}><option value="">All time</option><option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="custom">Custom range…</option></select></div>
-        <div className="min-w-[130px]"><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Status</label><select value={filters.status ?? ''} onChange={(e) => update('status', e.target.value)} className={inputCls}><option value="">All statuses</option>{statusOptions.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-        <div className="min-w-[130px]"><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Owner / Dept</label><select value={filters.owner ?? ''} onChange={(e) => update('owner', e.target.value)} className={inputCls}><option value="">All</option>{ownerOptions.map((o) => <option key={o} value={o}>{o}</option>)}</select></div>
-        {showAmountRange && (<div className="min-w-[120px]"><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Amount</label><select value={filters.amount ?? ''} onChange={(e) => update('amount', e.target.value)} className={inputCls}><option value="">Any amount</option><option value="lt-1m">&lt; UGX 1M</option><option value="1m-5m">UGX 1M – 5M</option><option value="5m-20m">UGX 5M – 20M</option><option value="gt-20m">&gt; UGX 20M</option></select></div>)}
-      </div>
-      <div className="flex items-center gap-2 flex-wrap">
-        {activeCount > 0 && <button onClick={clearAll} className="text-[10px] font-bold text-red-500 hover:underline flex items-center gap-0.5"><span className="material-symbols-outlined text-[12px]">filter_alt_off</span>Clear ({activeCount})</button>}
-        <div className="relative">
-          <button onClick={() => setShowPresets(!showPresets)} className="text-[10px] font-bold text-aims-navy hover:underline flex items-center gap-1"><span className="material-symbols-outlined text-[12px]">bookmark</span>Presets ({savedPresets.length})</button>
-          {showPresets && (
-            <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg p-2 z-10 min-w-[220px] max-h-64 overflow-y-auto">
-              {savedPresets.length === 0 && <p className="text-[10px] text-slate-400 px-2 py-1 italic">No saved presets — set filters, then press Save.</p>}
-              {savedPresets.map((p) => (
-                <div key={p.id} className="flex items-center gap-1">
-                  <button onClick={() => applyPreset(p)} className="flex-1 text-left text-xs px-2 py-1.5 hover:bg-slate-50 rounded text-slate-700">{p.name}</button>
-                  <button onClick={() => deletePreset(p.id)} className="text-slate-300 hover:text-red-500 p-1" title="Delete preset"><span className="material-symbols-outlined text-[13px]">close</span></button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          <input type="text" placeholder="Save filter as…" value={presetName} onChange={(e) => setPresetName(e.target.value)} className="text-[10px] border border-slate-200 rounded px-2 py-1 w-32 focus:outline-none focus:ring-1 focus:ring-aims-navy/30" />
-          <button onClick={savePreset} className="text-[10px] font-bold text-aims-green hover:underline">Save</button>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-[10px] text-slate-400 italic">Filters combine with AND</span>
-          <button onClick={() => runExport('csv')} className="text-[10px] font-bold text-aims-navy hover:underline flex items-center gap-0.5"><span className="material-symbols-outlined text-[12px]">download</span>CSV</button>
-          <button onClick={() => runExport('pdf')} className="text-[10px] font-bold text-aims-navy hover:underline flex items-center gap-0.5"><span className="material-symbols-outlined text-[12px]">picture_as_pdf</span>PDF</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function ApprovalActionPanel({ itemName, itemType, onViewFull, onApprove, onReject }: { itemName: string; itemType: string; onViewFull: () => void; onApprove: (comment: string) => void; onReject: (comment: string) => void }) {
   const [comment, setComment] = useState('');
@@ -933,31 +800,15 @@ function HeadOfInnovationsDashboard() {
   return (
     <div className="space-y-6">
       <PageHero title="Head of Innovations" subtitle={`${user?.name ?? 'Your'} team — allocate work, review proposals and keep projects moving`} icon="lightbulb" />
-      <InnovationLeadPanel />
+      <InnovationTeamView />
     </div>
   );
 }
 
 function SysAdminDashboard() {
-  const navigate = useNavigate();
-  const [showAuditLog, setShowAuditLog] = useState(false);
   const { user } = useAuth();
   const [view, setView] = useState<'system' | 'innovation'>(() => (localStorage.getItem('aims_sysadmin_view') === 'innovation' ? 'innovation' : 'system'));
   const pickView = (v: 'system' | 'innovation') => { setView(v); try { localStorage.setItem('aims_sysadmin_view', v); } catch { /* ignore */ } };
-  useLiveData();
-  const managedUsers = userOpsGet.users();
-  const auditTrail = userOpsGet.audit();
-  // Real geofence attempts recorded by the attendance register (none until staff check in)
-  const violations = attendanceGet.violations();
-  const auditEntries = violations.map((v) => ({
-    time: v.ts,
-    user: v.name,
-    role: '—',
-    action: v.attempted || 'check_in',
-    distance: v.distance,
-    coords: v.note || '—',
-    ip: v.action || '—',
-  }));
   return (
     <div className="space-y-6">
       <PageHero
@@ -974,158 +825,7 @@ function SysAdminDashboard() {
           </div>
         }
       />
-      {view === 'innovation' ? <InnovationLeadPanel /> : (<>
-      {/* Stat cards lead the page — real account/audit figures only */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <button onClick={() => navigate('/user-management')} className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-navy p-4 shadow-sm hover:shadow-md transition-shadow">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">Managed Accounts<span className="material-symbols-outlined text-aims-navy text-[15px]">group</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{managedUsers.length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">{managedUsers.filter((u) => u.provisioned).length} provisioned · ARD-EMP codes</p>
-        </button>
-        <button onClick={() => navigate('/rbac?tab=audit')} className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-orange p-4 shadow-sm hover:shadow-md transition-shadow">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">Audit Events<span className="material-symbols-outlined text-aims-orange text-[15px]">shield</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{auditTrail.length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">role changes, resets & security actions</p>
-        </button>
-        <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-green p-4 shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">2FA Coverage<span className="material-symbols-outlined text-aims-green text-[15px]">verified_user</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{managedUsers.filter((u) => u.mfaEnabled).length}/{managedUsers.length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">accounts with two-factor enabled</p>
-        </div>
-        <div className="text-left bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-mint p-4 shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">Data Vault Exports<span className="material-symbols-outlined text-aims-navy text-[15px]">database</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{financeService.getExportLog().length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">backups & exports recorded this session</p>
-        </div>
-      </div>
-
-      {/* AI insight strip — compact, immediately after the stats */}
-      <DashboardAiInsights scope="system" title="AI Insights — Security & Accounts" />
-
-
-      {/* System status — deployment facts, not a fabricated health claim */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <span className="relative flex w-3 h-3">
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-aims-green" />
-          </span>
-          <div>
-            <p className="text-sm font-extrabold text-slate-900">Build <span className="text-aims-navy font-mono">v{DATA_VAULT_VERSION}</span> · baseline <span className="font-mono">{DATA_VAULT_BASELINE}</span></p>
-            <p className="text-[11px] text-slate-500 mt-0.5">Live checks are listed below — uptime, latency and error figures are only shown when a monitoring feed is connected.</p>
-          </div>
-        </div>
-        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-aims-navy/10 text-aims-navy font-mono">{managedUsers.length} account(s) · {auditTrail.length} audit event(s)</span>
-      </div>
-
-      {/* Live administration widgets */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-aims-green p-4 shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">Active Roster<span className="material-symbols-outlined text-aims-green text-[15px]">badge</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{ACTIVE_STAFF.length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">active staff in the personnel roster</p>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">In Onboarding<span className="material-symbols-outlined text-aims-orange text-[15px]">person_add</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{userOpsGet.onboardees().filter((o) => o.steps.some((s) => !s.done)).length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">hires mid-cycle (login / role / 2FA / assets)</p>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">Employee Records<span className="material-symbols-outlined text-aims-navy text-[15px]">folder_shared</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{getDirectoryEntries().length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">forms on file · {listPendingSubmissions().length} awaiting verification</p>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">API Keys Issued<span className="material-symbols-outlined text-aims-mint text-[15px]">vpn_key</span></p>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{managedUsers.filter((u) => u.apiKey).length}</p>
-          <p className="text-[10px] text-slate-400 mt-0.5">accounts with an active integration key</p>
-        </div>
-      </div>
-
-      {/* Server services & environment */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2"><span className="material-symbols-outlined text-aims-navy text-[18px]">dns</span>Server Services</h3>
-          <div className="space-y-2">
-            {[
-              { name: '/api/chat.js — AI proxy', detail: 'Routes to Claude / GPT / DeepSeek / Qwen', ok: true },
-              { name: '/api/email.js — SMTP relay', detail: 'Credentials delivery & notifications', ok: true },
-              { name: 'Data Vault persistence', detail: 'localStorage via unified storage layer', ok: true },
-              { name: 'Netlify function hosting', detail: 'api/chat + api/email endpoints', ok: true },
-            ].map((s) => (
-              <div key={s.name} className="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg border border-slate-100">
-                <div><p className="text-xs font-bold text-slate-900 font-mono">{s.name}</p><p className="text-[10px] text-slate-500">{s.detail}</p></div>
-                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-aims-green/15 text-aims-green uppercase shrink-0">Online</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <h3 className="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2"><span className="material-symbols-outlined text-aims-navy text-[18px]">settings_suggest</span>Environment Configuration</h3>
-          <div className="space-y-2">
-            {[
-              { env: 'SMTP_HOST / SMTP_KEY', note: 'Email sending configured at deploy time' },
-              { env: 'DEEPSEEK_API_KEY', note: 'DeepSeek provider' },
-              { env: 'ANTHROPIC_API_KEY', note: 'Claude provider' },
-              { env: 'OPENAI_API_KEY', note: 'GPT-4o Mini provider' },
-              { env: 'QWEN_API_KEY', note: 'Qwen Plus provider' },
-            ].map((v) => (
-              <div key={v.env} className="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg border border-slate-100">
-                <p className="text-xs font-mono font-bold text-slate-900">{v.env}</p>
-                <p className="text-[10px] text-slate-500 text-right">{v.note}</p>
-              </div>
-            ))}
-          </div>
-          <p className="text-[10px] text-slate-400 italic mt-2">Keys are read server-side by the Netlify functions — the built-in engine answers locally when none are set.</p>
-        </div>
-      </div>
-
-      {/* Recent audit summary */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><span className="material-symbols-outlined text-aims-navy text-[18px]">verified_user</span>Audit Logs Summary — Latest Security & Role Events</h3>
-          <button onClick={() => navigate('/rbac?tab=audit')} className="text-[10px] font-bold text-aims-navy hover:underline flex items-center gap-1">Open full audit log<span className="material-symbols-outlined text-[12px]">open_in_new</span></button>
-        </div>
-        {auditTrail.length === 0 ? (
-          <p className="text-xs text-slate-400 italic">No audit events recorded yet (clean system). Role changes, resets and security actions appear here automatically.</p>
-        ) : (
-          <div className="space-y-1.5">
-            {auditTrail.slice(0, 6).map((a) => (
-              <div key={a.id} className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded-lg border border-slate-100 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="material-symbols-outlined text-aims-navy text-[14px] shrink-0">history</span>
-                  <p className="truncate text-slate-700"><span className="font-bold">{a.user}</span> — {a.action} <span className="text-slate-400">by {a.by}</span></p>
-                </div>
-                <span className="text-[10px] text-slate-400 font-mono shrink-0">{new Date(a.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <SharedLibraryWidget />
-      <div className="bg-white rounded-xl border border-slate-200 border-t-4 border-t-red-500 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3"><div className="w-11 h-11 rounded-lg flex items-center justify-center bg-red-500 text-white"><span className="material-symbols-outlined text-[24px]">shield_alert</span></div><div><p className="text-2xl font-extrabold text-slate-900 tracking-tight">{violations.length}</p><p className="text-sm font-semibold text-slate-600 mt-1">Geofence Violations</p></div></div>
-          <button onClick={() => setShowAuditLog(!showAuditLog)} className="text-xs font-bold text-aims-navy hover:underline flex items-center gap-1"><span className="material-symbols-outlined text-[14px]">{showAuditLog ? 'expand_less' : 'expand_more'}</span>{showAuditLog ? 'Collapse' : 'View Log'}</button>
-        </div>
-        <p className="text-[10px] text-slate-400">Failed physical check-in attempts outside office perimeter</p>
-      </div>
-      {showAuditLog && (
-        <Section title="Geofence Violation Audit Log" subtitle="Failed physical check-in attempts — blocked and logged automatically">
-          <AdvancedFilterBar dateLabel="Attempt Time" statusOptions={['Blocked', 'Flagged']} ownerOptions={['CD', 'ED', 'COMPANY_ADMIN', 'FINANCE', 'GRANTS_MANAGER', 'GRANT_WRITER', 'INNOVATOR']} exportRows={auditEntries} exportFileName="geofence-violation-audit-log" />
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead><tr className="border-b border-slate-200"><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Timestamp</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">User</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Role</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Action</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Distance</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">Coordinates</th><th className="pb-2 font-bold text-slate-500 text-xs uppercase tracking-wider">IP Address</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {auditEntries.map((entry, i) => (
-                  <tr key={i} className="hover:bg-red-50/50 transition-colors"><td className="py-2.5 text-slate-600 font-mono text-xs">{entry.time}</td><td className="py-2.5 font-bold text-slate-900">{entry.user}</td><td className="py-2.5"><span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-slate-100 text-slate-600">{entry.role.replace('_', ' ')}</span></td><td className="py-2.5 text-slate-600 capitalize">{entry.action.replace('_', ' ')}</td><td className="py-2.5"><span className="text-xs font-bold text-red-500">{entry.distance}</span></td><td className="py-2.5 text-slate-500 font-mono text-[10px]">{entry.coords}</td><td className="py-2.5 text-slate-500 font-mono text-xs">{entry.ip}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-      )}
-      </>)}
+      {view === 'innovation' ? <InnovationTeamView /> : <SystemPanel />}
     </div>
   );
 }
