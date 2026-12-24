@@ -135,6 +135,16 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
         run: bash deploy/preflight.sh staging host
 
+      - name: Preflight keypresent — staging
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          BYTES=$(wc -c < ~/.ssh/id_deploy 2>/dev/null || echo 0)
+          echo "DEPLOY_SSH_KEY → $BYTES bytes"
+          if [ "$BYTES" -lt 100 ]; then
+            echo "::error title=DEPLOY_SSH_KEY is empty or too short::$BYTES bytes. Set the secret to the FULL private key file (~400+ bytes for ed25519)."
+            exit 1
+          fi
+
       - name: Preflight keyfmt — staging
         if: steps.creds.outputs.ready == 'true'
         env:
@@ -243,6 +253,16 @@ jobs:
         env:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
         run: bash deploy/preflight.sh production host
+
+      - name: Preflight keypresent — production
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          BYTES=$(wc -c < ~/.ssh/id_deploy 2>/dev/null || echo 0)
+          echo "DEPLOY_SSH_KEY → $BYTES bytes"
+          if [ "$BYTES" -lt 100 ]; then
+            echo "::error title=DEPLOY_SSH_KEY is empty or too short::$BYTES bytes. Set the secret to the FULL private key file (~400+ bytes for ed25519)."
+            exit 1
+          fi
 
       - name: Preflight keyfmt — production
         if: steps.creds.outputs.ready == 'true'
