@@ -89,9 +89,25 @@ if [[ "$API_IMAGE" != "-" ]]; then
   fi
 else
   say "keeping the currently deployed API image (web-only release)"
+
+  # A web-only release must not fail because the API has not been deployed yet
+  # (the backend pipeline owns that). Verify the artifact we just swapped in and
+  # report the API state for information.
+  if [[ -s "$WEB_DIR/current/index.html" && -d "$WEB_DIR/current/assets" ]]; then
+    say "✅ web artifact verified — $(find -L "$WEB_DIR/current" -type f | wc -l) files in $WEB_DIR/current"
+    if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
+      say "✅ API health OK at $HEALTH_URL"
+    else
+      say "⚠ no API answering at $HEALTH_URL yet — run the aims-backend pipeline to bring the API up"
+    fi
+    say "release $RELEASE_ID is live"
+    exit 0
+  fi
+  say "❌ web artifact incomplete at $WEB_DIR/current"
+  rollback
 fi
 
-# ── 5. health gate ──────────────────────────────────────────────────────────
+# ── 5. health gate (API releases) ───────────────────────────────────────────
 say "waiting for $HEALTH_URL"
 for i in $(seq 1 20); do
   if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
