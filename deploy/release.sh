@@ -33,6 +33,10 @@ HEALTH_URL="http://127.0.0.1:${API_PORT}/health"
 
 say() { printf '\n\033[1;34m[%s] %s\033[0m\n' "$ENV_NAME" "$*"; }
 
+# Compose resolves ${API_IMAGE} from --env-file; without it the compose file's
+# :? guard aborts the deploy ("required variable API_IMAGE is missing a value").
+dc() { docker compose --env-file "$IMAGE_ENV" -f "$COMPOSE" "$@"; }
+
 # ── 1. remember what is live right now ───────────────────────────────────────
 PREV_RELEASE=""
 [[ -L "$WEB_DIR/current" ]] && PREV_RELEASE="$(readlink -f "$WEB_DIR/current")"
@@ -48,7 +52,7 @@ rollback() {
   fi
   if [[ -n "$PREV_IMAGE" ]]; then
     echo "API_IMAGE=$PREV_IMAGE" > "$IMAGE_ENV"
-    docker compose -f "$COMPOSE" up -d --remove-orphans || true
+    dc up -d --remove-orphans || true
     for _ in $(seq 1 12); do
       if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
         say "✅ rolled back to ${PREV_IMAGE} — API healthy again"
@@ -56,7 +60,7 @@ rollback() {
       fi
       sleep 5
     done
-    say "❌ rollback finished but the API is still unhealthy — check: docker compose -f $COMPOSE logs --tail 200 api"
+    say "❌ rollback finished but the API is still unhealthy — check: docker compose --env-file $IMAGE_ENV -f $COMPOSE logs --tail 200 api"
   fi
   exit 1
 }
@@ -78,12 +82,12 @@ fi
 if [[ "$API_IMAGE" != "-" ]]; then
   say "deploying API image $API_IMAGE"
   echo "API_IMAGE=$API_IMAGE" > "$IMAGE_ENV"
-  docker compose -f "$COMPOSE" pull api
-  docker compose -f "$COMPOSE" up -d --remove-orphans api
+  dc pull api
+  dc up -d --remove-orphans api
 
   # ── 4. database migrations (one-shot, same image + env) ───────────────────
   say "running migrations"
-  if ! docker compose -f "$COMPOSE" run --rm --no-deps api node dist/db/migrate.js; then
+  if ! dc run --rm --no-deps api node dist/db/migrate.js; then
     say "❌ migration failed"
     rollback
   fi
@@ -121,5 +125,5 @@ for i in $(seq 1 20); do
 done
 
 say "❌ API did not become healthy in 100s"
-docker compose -f "$COMPOSE" logs --tail 80 api || true
+dc logs --tail 80 api || true
 rollback
