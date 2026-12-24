@@ -1,6 +1,6 @@
 # /srv/aims/production/docker-compose.yml — AIMS production API on Contabo
 # Only the API runs in Docker; Caddy on the host serves the static app and
-# proxies api.aims-co.org → 127.0.0.1:3002.
+# proxies api.ardhi.org.ug → 127.0.0.1:3002.
 #
 # Managed by CI (deploy workflow). API_IMAGE is written to
 # /srv/aims/production/image.env so a rollback can re-point it at the previous tag.

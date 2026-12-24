@@ -2,20 +2,19 @@
 # Caddy terminates TLS (automatic HTTPS) and serves the built app as static
 # files, reverse-proxying the API containers that Docker binds to localhost.
 #
-#   www.aims-co.org        → production web  (/srv/aims/production/web/current)
-#   aims-co.org            → redirect to www
-#   api.aims-co.org        → production API  (127.0.0.1:3002)
-#   staging.aims-co.org    → staging web     (/srv/aims/staging/web/current)
-#   api-staging.aims-co.org→ staging API     (127.0.0.1:3001)
+#   aims.ardhi.org.ug       → production web  (/srv/aims/production/web/current)
+#   api.ardhi.org.ug        → production API  (127.0.0.1:3002)
+#   staging.ardhi.org.ug    → staging web     (/srv/aims/staging/web/current)
+#   api-staging.ardhi.org.ug→ staging API     (127.0.0.1:3001)
 
 {
-	email               admin@aims-co.org
+	email               admin@ardhi.org.ug
 	# Caddy stores its certificates here; owned by the caddy user.
 	storage             file_system /var/lib/caddy/.local/share/caddy
 }
 
 # ── Production web ───────────────────────────────────────────────────────────
-www.aims-co.org {
+aims.ardhi.org.ug {
 	root * /srv/aims/production/web/current
 	encode zstd gzip
 
@@ -45,12 +44,12 @@ www.aims-co.org {
 	}
 }
 
-aims-co.org {
-	redir https://www.aims-co.org{uri} permanent
-}
+# NOTE: the apex domain ardhi.org.ug is the organisation's existing website and
+# is deliberately NOT handled here — this server only serves the four AIMS
+# hostnames above. Do not add an apex block: it would take over ardhi.org.ug.
 
 # ── Production API ───────────────────────────────────────────────────────────
-api.aims-co.org {
+api.ardhi.org.ug {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3002 {
 		header_up X-Real-IP {remote_host}
@@ -71,7 +70,7 @@ api.aims-co.org {
 }
 
 # ── Staging web ──────────────────────────────────────────────────────────────
-staging.aims-co.org {
+staging.ardhi.org.ug {
 	root * /srv/aims/staging/web/current
 	encode zstd gzip
 	try_files {path} /index.html
@@ -98,7 +97,7 @@ staging.aims-co.org {
 }
 
 # ── Staging API ──────────────────────────────────────────────────────────────
-api-staging.aims-co.org {
+api-staging.ardhi.org.ug {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3001 {
 		header_up X-Real-IP {remote_host}

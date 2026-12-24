@@ -124,8 +124,8 @@ log "Done"
 cat <<EOF
 
 Next steps
-  1. DNS (aims-co.org):  www → $(hostname -I | awk '{print $1}')
-                         aims-co.org → same
+  1. DNS (ardhi.org.ug):  www → $(hostname -I | awk '{print $1}')
+                         ardhi.org.ug → same
                          api / api-staging / staging → same
   2. Fill $APP_ROOT/staging/api.env and $APP_ROOT/production/api.env  (chmod 600)
   3. Add the CI deploy key (aims_ci_deploy_ci.pub) to /home/$DEPLOY_USER/.ssh/authorized_keys

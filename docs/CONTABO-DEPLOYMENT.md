@@ -6,8 +6,8 @@ branch** so testing never touches real data.
 
 | Environment | Branch | Web | API | App dirs |
 |---|---|---|---|---|
-| **Staging** | `dev` | https://staging.aims-co.org | https://api-staging.aims-co.org | `/srv/aims/staging` · port 3001 |
-| **Production** | `main-production` | https://www.aims-co.org | https://api.aims-co.org | `/srv/aims/production` · port 3002 |
+| **Staging** | `dev` | https://staging.ardhi.org.ug | https://api-staging.ardhi.org.ug | `/srv/aims/staging` · port 3001 |
+| **Production** | `main-production` | https://aims.ardhi.org.ug | https://api.ardhi.org.ug | `/srv/aims/production` · port 3002 |
 
 ---
 
@@ -39,7 +39,7 @@ Then:
    ```bash
    sudo -u deploy docker login ghcr.io -u <github-user> --password-stdin <<< "<PAT with read:packages>"
    ```
-4. **DNS for aims-co.org** → the server IP, for `www`, `@`, `api`, `api-staging`,
+4. **DNS for ardhi.org.ug** → the server IP, for `www`, `@`, `api`, `api-staging`,
    `staging`. Caddy obtains the certificates automatically once DNS resolves.
 
 ---
@@ -67,7 +67,7 @@ pause for production releases.
 push / PR ──► Verify: type-check · lint · build            (nothing deploys if this fails)
 
 push to dev ──► staging, automatic
-   app    → build with VITE_API_URL=https://api-staging.aims-co.org, tar, scp,
+   app    → build with VITE_API_URL=https://api-staging.ardhi.org.ug, tar, scp,
             unpack into /srv/aims/staging/web/releases/<sha>, swap `current`, health-check
    api    → build image, push to ghcr.io/<owner>/aims-backend:dev-<sha>, ssh,
             run migrations, start the new container, check /health, roll back on failure
@@ -115,7 +115,7 @@ Vercel ran `daily-notifications` at `30 7 * * 1-5` Africa/Kampala. On Contabo:
 | `api/chat.js` — 4-provider AI proxy | `POST /ai/chat/start` + `/ai/chat/message` | exists, but is **role-gated to GRANT_WRITER** and starts a conversation; the app's proxy is a generic completion used by the AI engine and Grants Assistant |
 | `api/email.js` — SMTP relay | `POST /mail` | exists, requires a signed-in user; the app posts notification mail without a bearer token today |
 
-Until those three are called against `api.aims-co.org`, the app keeps posting to
+Until those three are called against `api.ardhi.org.ug`, the app keeps posting to
 its own `/api/*` path — which **does not exist on Contabo**. Options:
 (a) port them to the API as generic routes (`/ai/complete`, `/mail/relay`) and
 repoint the three call sites, or (b) keep a Vercel project purely to serve those

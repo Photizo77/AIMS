@@ -2,8 +2,8 @@ name: Deploy (Contabo)
 
 # AIMS → Contabo. One server, two isolated setups.
 #
-#   push to dev             → staging.aims-co.org + api-staging.aims-co.org   (automatic)
-#   push to main-production → www.aims-co.org     + api.aims-co.org           (waits for approval)
+#   push to dev             → staging.ardhi.org.ug + api-staging.ardhi.org.ug   (automatic)
+#   push to main-production → aims.ardhi.org.ug     + api.ardhi.org.ug           (waits for approval)
 #
 # The deploy job only promotes a build that already passed CI (type-check, lint,
 # production build). The static app is uploaded as a tarball and unpacked into
@@ -78,10 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: staging
-      url: https://staging.aims-co.org
+      url: https://staging.ardhi.org.ug
     env:
       AIMS_ENV: staging
-      API_BASE: https://api-staging.aims-co.org
+      API_BASE: https://api-staging.ardhi.org.ug
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       - uses: actions/checkout@v4
@@ -198,10 +198,10 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://www.aims-co.org
+      url: https://aims.ardhi.org.ug
     env:
       AIMS_ENV: production
-      API_BASE: https://api.aims-co.org
+      API_BASE: https://api.ardhi.org.ug
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       - uses: actions/checkout@v4
