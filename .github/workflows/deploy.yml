@@ -122,6 +122,10 @@ jobs:
           set -euo pipefail
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          # A secret pasted with literal \n escapes (common) is expanded and retried.
+          if ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
+            printf '%b\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          fi
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
 
@@ -227,6 +231,10 @@ jobs:
           set -euo pipefail
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          # A secret pasted with literal \n escapes (common) is expanded and retried.
+          if ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
+            printf '%b\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          fi
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
 
