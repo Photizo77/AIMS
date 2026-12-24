@@ -1,6 +1,6 @@
 # /srv/aims/staging/docker-compose.yml — AIMS staging API on Contabo
 # Only the API runs in Docker; Caddy on the host serves the static app and
-# proxies api-staging.ardhi.org.ug → 127.0.0.1:3001.
+# proxies aims-api-staging.ardhi.org.ug → 127.0.0.1:3001.
 #
 # Managed by CI (deploy workflow). API_IMAGE is written to /srv/aims/staging/image.env
 # so a rollback can simply re-point it at the previous tag.

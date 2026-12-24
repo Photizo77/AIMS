@@ -2,10 +2,10 @@
 # Caddy terminates TLS (automatic HTTPS) and serves the built app as static
 # files, reverse-proxying the API containers that Docker binds to localhost.
 #
-#   aims.ardhi.org.ug       → production web  (/srv/aims/production/web/current)
-#   api.ardhi.org.ug        → production API  (127.0.0.1:3002)
-#   staging.ardhi.org.ug    → staging web     (/srv/aims/staging/web/current)
-#   api-staging.ardhi.org.ug→ staging API     (127.0.0.1:3001)
+#   aims.ardhi.org.ug           → production web  (/srv/aims/production/web/current)
+#   aims-api.ardhi.org.ug       → production API  (127.0.0.1:3002)
+#   aims-staging.ardhi.org.ug   → staging web     (/srv/aims/staging/web/current)
+#   aims-api-staging.ardhi.org.ug → staging API     (127.0.0.1:3001)
 
 {
 	email               admin@ardhi.org.ug
@@ -49,7 +49,7 @@ aims.ardhi.org.ug {
 # hostnames above. Do not add an apex block: it would take over ardhi.org.ug.
 
 # ── Production API ───────────────────────────────────────────────────────────
-api.ardhi.org.ug {
+aims-api.ardhi.org.ug {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3002 {
 		header_up X-Real-IP {remote_host}
@@ -70,7 +70,7 @@ api.ardhi.org.ug {
 }
 
 # ── Staging web ──────────────────────────────────────────────────────────────
-staging.ardhi.org.ug {
+aims-staging.ardhi.org.ug {
 	root * /srv/aims/staging/web/current
 	encode zstd gzip
 	try_files {path} /index.html
@@ -97,7 +97,7 @@ staging.ardhi.org.ug {
 }
 
 # ── Staging API ──────────────────────────────────────────────────────────────
-api-staging.ardhi.org.ug {
+aims-api-staging.ardhi.org.ug {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3001 {
 		header_up X-Real-IP {remote_host}
