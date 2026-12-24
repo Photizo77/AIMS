@@ -8,7 +8,7 @@ import { AttendanceManagement } from '@/components/admin/AttendanceManagement';
 import { AttendanceSummary } from '@/components/admin/AttendanceSummary';
 import { OFFICE_GEOFENCE, haversineDistance, detectLocalIPv4s, matchesOfficeNetwork } from '@/config/geofence';
 import { useAttendance } from '@/context/AttendanceContext';
-import { attendanceGet, logGeofenceAttempt } from '@/services/attendanceService';
+import { attendanceGet, dayMode, logGeofenceAttempt, sessionsOf } from '@/services/attendanceService';
 import { leaveGet } from '@/services/leaveService';
 import { PageHero } from '@/components/ui/PageHero';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
@@ -40,8 +40,9 @@ export function Attendance() {
       date: h.date,
       checkIn: h.checkIn || '—',
       checkOut: h.checkOut || '—',
-      mode: h.mode,
-      location: h.mode === 'physical' ? 'ARDHI Office' : h.mode === 'remote' ? 'Remote' : '—',
+      mode: dayMode(h),
+      sessions: sessionsOf(h),
+      location: dayMode(h) === 'physical + remote' ? 'ARDHI Office, Remote' : h.mode === 'physical' ? 'ARDHI Office' : 'Remote',
       status: h.status,
       hours: h.duration ?? '—',
     }));
@@ -50,8 +51,9 @@ export function Attendance() {
   const daysPresent = monthRows.filter((r) => r.status === 'present' || r.status === 'late').length;
   const lateCount = monthRows.filter((r) => r.status === 'late').length;
   const totalHours = monthRows.reduce((sum, r) => {
-    const m = r.hours.match(/(\d+(?:\.\d+)?)h(?:\s*(\d+)m)?/i);
-    return sum + (m ? Number(m[1]) + (m[2] ? Number(m[2]) / 60 : 0) : 0);
+    const h = r.hours.match(/(\d+(?:\.\d+)?)h/i);
+    const m = r.hours.match(/(\d+)m/i);
+    return sum + (h ? Number(h[1]) : 0) + (m ? Number(m[1]) / 60 : 0);
   }, 0);
   const myBalance = leaveGet.balances().find((b) => b.name === user?.name);
   const leaveRemaining = myBalance ? Math.max(0, (myBalance.annual ?? 0) + (myBalance.sick ?? 0) + (myBalance.study ?? 0)) : 0;
@@ -291,12 +293,14 @@ export function Attendance() {
                   <td className="py-2.5 font-bold text-slate-900">
                     {new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                   </td>
-                  <td className="py-2.5 text-slate-600 font-mono text-xs">{r.checkIn || '—'}</td>
-                  <td className="py-2.5 text-slate-600 font-mono text-xs">{r.checkOut || '—'}</td>
+                  <td className="py-2.5 text-slate-600 font-mono text-xs">{r.sessions.length > 1 ? r.sessions.map((s, i) => <span key={i} className="block leading-5">{s.in}</span>) : r.checkIn}</td>
+                  <td className="py-2.5 text-slate-600 font-mono text-xs">{r.sessions.length > 1 ? r.sessions.map((s, i) => <span key={i} className="block leading-5">{s.out}</span>) : r.checkOut}</td>
                   <td className="py-2.5">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">
-                      {r.mode}
-                    </span>
+                    {(r.sessions.length > 1 ? r.sessions.map((s) => s.mode) : [r.mode]).map((m, i) => (
+                      <span key={i} className="block leading-5">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">{m}</span>
+                      </span>
+                    ))}
                   </td>
                   <td className="py-2.5 text-slate-600 text-xs truncate max-w-[180px]">{r.location || '—'}</td>
                   <td className="py-2.5">

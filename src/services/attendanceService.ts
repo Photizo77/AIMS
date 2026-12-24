@@ -18,10 +18,15 @@ export interface PresenceRow {
   id: string; name: string; dept: string; checkIn: string;
   mode: PresenceMode; location: string; note?: string;
 }
+/** One check-in to check-out stretch. `out` is '—' while the person is still in. */
+export interface AttendanceSession { in: string; out: string; mode: 'physical' | 'remote'; }
+/** One row per person per day. checkIn is the first arrival, checkOut the last
+ *  departure ('—' while checked in), duration the hours of every finished session. */
 export interface HistoryRow {
   id: string; staffId: string; name: string; dept: string; date: string;
   checkIn: string; checkOut: string; mode: 'physical' | 'remote'; status: HistoryStatus;
   duration?: string;
+  sessions?: AttendanceSession[];
 }
 export interface Violation {
   id: string; staffId: string; name: string; ts: string; distance: string;
@@ -170,21 +175,30 @@ export function recordUserCheckIn(staffId: string, name?: string, mode: 'physica
   };
   const date = dayStr(0);
   const existing = state.history.find((h) => h.staffId === staffId && h.date === date);
+  const started: AttendanceSession = { in: time, out: '—', mode };
   if (!existing) {
     state = {
       ...state,
       history: [
-        { id: `h-${Date.now()}-${staffId}`, staffId, name: displayName, dept, date, checkIn: time, checkOut: '—', mode, status: 'present' as HistoryStatus },
+        { id: `h-${Date.now()}-${staffId}`, staffId, name: displayName, dept, date, checkIn: time, checkOut: '—', mode, status: 'present' as HistoryStatus, sessions: [started] },
         ...state.history,
       ],
     };
-  } else if (existing.checkIn === '—') {
-    state = { ...state, history: state.history.map((h) => (h.id === existing.id ? { ...h, checkIn: time, mode, status: 'present' as HistoryStatus } : h)) };
+  } else {
+    const before = sessionsOf(existing);
+    const open = before.find((s) => s.out === '—');
+    // Already in the same way (e.g. a second device): that session carries on.
+    // Switching between remote and physical ends one session and starts the next.
+    if (open?.mode !== mode) {
+      const sessions = [...before.map((s) => (s === open ? { ...s, out: time } : s)), started];
+      const status = existing.checkIn === '—' ? 'present' as HistoryStatus : existing.status;
+      state = { ...state, history: state.history.map((h) => (h.id === existing.id ? { ...withSessions(h, sessions), status } : h)) };
+    }
   }
   persist();
 }
 
-/** Record a user-initiated check-out: stamps the check-out time and duration on today's record. */
+/** Record a user-initiated check-out: ends today's open session and re-adds the day's hours. */
 export function recordUserCheckOut(staffId: string): void {
   const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const date = dayStr(0);
@@ -192,23 +206,54 @@ export function recordUserCheckOut(staffId: string): void {
     ...state,
     history: state.history.map((h) => {
       if (h.staffId !== staffId || h.date !== date) return h;
-      const duration = durationBetween(h.checkIn, time);
-      return { ...h, checkOut: h.checkOut === '—' ? time : h.checkOut, duration };
+      const sessions = sessionsOf(h);
+      if (!sessions.some((s) => s.out === '—')) return h;
+      return withSessions(h, sessions.map((s) => (s.out === '—' ? { ...s, out: time } : s)));
     }),
   };
   persist();
 }
 
-function durationBetween(fromTime: string, toTime: string): string {
-  try {
-    const [fh, fm] = fromTime.split(':').map((s) => Number(s.replace(/[^\d]/g, '')));
-    const [th, tm] = toTime.split(':').map((s) => Number(s.replace(/[^\d]/g, '')));
-    let diff = (th * 60 + tm) - (fh * 60 + fm);
-    if (diff < 0) diff += 24 * 60;
-    const h = Math.floor(diff / 60);
-    const m = diff % 60;
-    return h > 0 ? `${h}h ${m}m` : `${m}m`;
-  } catch { return '—'; }
+/** Every session of a day. Records saved before sessions existed count as one. */
+export function sessionsOf(h: HistoryRow): AttendanceSession[] {
+  if (h.sessions?.length) return h.sessions;
+  return h.checkIn && h.checkIn !== '—' ? [{ in: h.checkIn, out: h.checkOut || '—', mode: h.mode }] : [];
+}
+
+/** How the day was worked, for filters and exports. */
+export function dayMode(h: HistoryRow): string {
+  return [...new Set(sessionsOf(h).map((s) => s.mode))].sort().join(' + ') || h.mode;
+}
+
+function withSessions(h: HistoryRow, sessions: AttendanceSession[]): HistoryRow {
+  const finished = sessions.filter((s) => s.out !== '—');
+  return {
+    ...h,
+    sessions,
+    checkIn: sessions[0].in,
+    checkOut: sessions[sessions.length - 1].out,
+    // Any time at the office makes it an office day.
+    mode: sessions.some((s) => s.mode === 'physical') ? 'physical' : 'remote',
+    duration: finished.length ? formatMinutes(finished.reduce((sum, s) => sum + minutesBetween(s.in, s.out), 0)) : undefined,
+  };
+}
+
+function minuteOfDay(time: string): number {
+  const m = time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return NaN;
+  const hour = m[3] ? (Number(m[1]) % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0) : Number(m[1]);
+  return hour * 60 + Number(m[2]);
+}
+
+function minutesBetween(from: string, to: string): number {
+  const diff = minuteOfDay(to) - minuteOfDay(from);
+  if (Number.isNaN(diff)) return 0;
+  return diff < 0 ? diff + 24 * 60 : diff;
+}
+
+function formatMinutes(total: number): string {
+  const h = Math.floor(total / 60);
+  return h > 0 ? `${h}h ${total % 60}m` : `${total % 60}m`;
 }
 
 /** Log a blocked physical check-in (outside the office geofence). */

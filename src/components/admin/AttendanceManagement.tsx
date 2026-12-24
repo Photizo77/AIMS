@@ -16,7 +16,7 @@ import { exportCsv, exportTableAsPdf } from '@/lib/export';
 import { sendEmail } from '@/lib/email';
 import {
   attendanceGet, markAbsence, resolveViolation, resolveAnomaly, sendReminder,
-  staffEmails,
+  staffEmails, sessionsOf, dayMode,
 } from '@/services/attendanceService';
 import { LeaveTab } from './LeaveTab';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
@@ -81,7 +81,7 @@ export function AttendanceManagement() {
     fields: [
       { key: 'dept', label: 'Department', get: (h) => h.dept },
       { key: 'name', label: 'Employee', get: (h) => h.name },
-      { key: 'mode', label: 'Type', get: (h) => h.mode },
+      { key: 'mode', label: 'Type', get: (h) => dayMode(h) },
       { key: 'status', label: 'Status', get: (h) => h.status },
     ],
   });
@@ -99,9 +99,9 @@ export function AttendanceManagement() {
 
   const exportHistory = (fmt: 'csv' | 'pdf') => {
     if (visibleHistory.length === 0) { showToast({ title: 'Nothing to Export', message: 'No historical rows match your filters.', type: 'error' }); return; }
-    const rows = visibleHistory.map((h) => ({ employee: h.name, department: h.dept, date: fmtDate(h.date), checkIn: h.checkIn, checkOut: h.checkOut, type: h.mode, status: h.status }));
+    const rows = visibleHistory.map((h) => ({ employee: h.name, department: h.dept, date: fmtDate(h.date), checkIn: h.checkIn, checkOut: h.checkOut, type: dayMode(h), status: h.status, hours: h.duration ?? '—' }));
     if (fmt === 'csv') { exportCsv('aims-attendance-history', rows); showToast({ title: 'CSV Exported', message: `${rows.length} record(s).`, type: 'success' }); }
-    else { exportTableAsPdf('Attendance — Historical Records', ['Employee', 'Department', 'Date', 'Check In', 'Check Out', 'Type', 'Status'], rows.map((r) => Object.values(r) as string[])); showToast({ title: 'Print Layout Ready', message: 'Choose "Save as PDF" in the print dialog.', type: 'success' }); }
+    else { exportTableAsPdf('Attendance — Historical Records', ['Employee', 'Department', 'Date', 'Check In', 'Check Out', 'Type', 'Status', 'Hours'], rows.map((r) => Object.values(r) as string[])); showToast({ title: 'Print Layout Ready', message: 'Choose "Save as PDF" in the print dialog.', type: 'success' }); }
   };
 
   const submitReminder = async (subject: string, body: string) => {
@@ -209,19 +209,20 @@ export function AttendanceManagement() {
           </div>
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm">
-              <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Employee</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Date</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Check In</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Check Out</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Type</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Status</th></tr></thead>
+              <thead><tr className="bg-slate-50 border-b border-slate-200"><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Employee</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Date</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Check In</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Check Out</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Type</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Status</th><th className="px-4 py-2.5 font-bold text-slate-500 text-xs uppercase tracking-wider">Hours</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {visibleHistory.slice(0, 60).map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-bold text-slate-900">{r.name}</td>
                     <td className="px-4 py-2.5 text-slate-600 text-xs">{fmtDate(r.date)}</td>
-                    <td className="px-4 py-2.5 text-slate-600 text-xs font-mono">{r.checkIn}</td>
-                    <td className="px-4 py-2.5 text-slate-600 text-xs font-mono">{r.checkOut}</td>
-                    <td className="px-4 py-2.5 text-slate-600 text-xs">{r.mode}</td>
+                    <td className="px-4 py-2.5 text-slate-600 text-xs font-mono">{sessionsOf(r).length > 1 ? sessionsOf(r).map((s, i) => <span key={i} className="block leading-5">{s.in}</span>) : r.checkIn}</td>
+                    <td className="px-4 py-2.5 text-slate-600 text-xs font-mono">{sessionsOf(r).length > 1 ? sessionsOf(r).map((s, i) => <span key={i} className="block leading-5">{s.out}</span>) : r.checkOut}</td>
+                    <td className="px-4 py-2.5 text-slate-600 text-xs">{sessionsOf(r).length > 1 ? sessionsOf(r).map((s, i) => <span key={i} className="block leading-5">{s.mode}</span>) : r.mode}</td>
                     <td className="px-4 py-2.5"><span className={cn('text-[10px] font-bold px-2 py-0.5 rounded uppercase', r.status === 'present' ? 'bg-aims-green/15 text-aims-green' : r.status === 'late' ? 'bg-aims-orange/15 text-aims-orange' : r.status === 'leave' ? 'bg-slate-100 text-slate-500' : 'bg-red-50 text-red-500')}>{r.status}</span></td>
+                    <td className="px-4 py-2.5 font-bold text-slate-900 text-xs">{r.duration ?? '—'}</td>
                   </tr>
                 ))}
-                {visibleHistory.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-400 italic">No records match your filters.</td></tr>}
+                {visibleHistory.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-400 italic">No records match your filters.</td></tr>}
               </tbody>
             </table>
           </div>
