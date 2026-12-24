@@ -125,11 +125,23 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
 
-      - name: Preflight key — staging
+      - name: Preflight host — staging
         if: steps.creds.outputs.ready == 'true'
         env:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
-        run: bash deploy/preflight.sh staging key
+        run: bash deploy/preflight.sh staging host
+
+      - name: Preflight keyfmt — staging
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh staging keyfmt
+
+      - name: Preflight hostkey — staging
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh staging hostkey
 
       - name: Preflight net — staging
         if: steps.creds.outputs.ready == 'true'
@@ -218,11 +230,23 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
 
-      - name: Preflight key — production
+      - name: Preflight host — production
         if: steps.creds.outputs.ready == 'true'
         env:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
-        run: bash deploy/preflight.sh production key
+        run: bash deploy/preflight.sh production host
+
+      - name: Preflight keyfmt — production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh production keyfmt
+
+      - name: Preflight hostkey — production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh production hostkey
 
       - name: Preflight net — production
         if: steps.creds.outputs.ready == 'true'
