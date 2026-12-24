@@ -7,7 +7,8 @@ import { useLiveData } from '@/lib/useLiveData';
 import { AttendanceManagement } from '@/components/admin/AttendanceManagement';
 import { AttendanceSummary } from '@/components/admin/AttendanceSummary';
 import { OFFICE_GEOFENCE, haversineDistance, detectLocalIPv4s, matchesOfficeNetwork } from '@/config/geofence';
-import { attendanceGet, recordUserCheckIn, recordUserCheckOut, logGeofenceAttempt } from '@/services/attendanceService';
+import { useAttendance } from '@/context/AttendanceContext';
+import { attendanceGet, logGeofenceAttempt } from '@/services/attendanceService';
 import { leaveGet } from '@/services/leaveService';
 import { PageHero } from '@/components/ui/PageHero';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
@@ -22,9 +23,10 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 export function Attendance() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
-  const [isCheckedIn, setIsCheckedIn] = useState(false);
-  const [checkInTime, setCheckInTime] = useState<string | null>(null);
-  const [checkInMode, setCheckInMode] = useState<'physical' | 'remote'>('physical');
+  // Shared with the top-bar button, so both always show the same check-in.
+  const { isCheckedIn, checkInTime, checkInMode: currentMode, checkIn, checkOut } = useAttendance();
+  const [pickedMode, setCheckInMode] = useState<'physical' | 'remote'>('physical');
+  const checkInMode = isCheckedIn ? currentMode : pickedMode;
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
@@ -58,16 +60,15 @@ export function Attendance() {
     if (checkInMode === 'physical') {
       setIsLocating(true);
       setLocationError(null);
-      // GPS is the PRIMARY check (0.278316N, 32.613831E); office network is the fallback.
+      // GPS is the PRIMARY check (position in config/geofence.ts); office network is the fallback.
       const tryNetwork = (gpsIssue: string) => {
         detectLocalIPv4s().then((ips) => {
           const officeIp = ips.find((ip) => matchesOfficeNetwork(ip));
           const now = new Date();
           const timeString = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
           if (officeIp) {
-            setIsCheckedIn(true);
-            setCheckInTime(timeString);
-            recordUserCheckIn(user?.id ?? '', user?.name, 'physical', `ARDHI Office Network (${officeIp})`, true);
+            setIsLocating(false);
+            checkIn('physical', `ARDHI Office Network (${officeIp})`, true);
             showToast({ title: 'Checked In (Physical)', message: `Office network verified (${officeIp}). Checked in at ${timeString}.`, type: 'success' });
             return;
           }
@@ -88,12 +89,10 @@ export function Attendance() {
           const distance = haversineDistance(latitude, longitude, OFFICE_GEOFENCE.latitude, OFFICE_GEOFENCE.longitude);
           setIsLocating(false);
           if (distance <= OFFICE_GEOFENCE.radiusMeters) {
-            // PRIMARY — GPS verified against 0.278316N, 32.613831E
+            // PRIMARY — GPS verified against the office position in config/geofence.ts
             const now = new Date();
             const timeString = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-            setIsCheckedIn(true);
-            setCheckInTime(timeString);
-            recordUserCheckIn(user?.id ?? '', user?.name, 'physical', 'ARDHI Office, Kampala', true);
+            checkIn('physical', 'ARDHI Office, Kampala', true);
             showToast({ title: 'Checked In (Physical)', message: `Location verified within ${OFFICE_GEOFENCE.radiusMeters}m. Checked in at ${timeString}.`, type: 'success' });
           } else {
             // GPS reported a position outside the geofence → blocked (no IP override).
@@ -115,17 +114,13 @@ export function Attendance() {
     } else {
       const now = new Date();
       const timeString = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-      setIsCheckedIn(true);
-      setCheckInTime(timeString);
-      recordUserCheckIn(user?.id ?? '', user?.name, 'remote', 'Remote Location', false);
+      checkIn('remote', 'Remote Location', false);
       showToast({ title: 'Checked In (Remote)', message: `Checked in at ${timeString}.`, type: 'success' });
     }
   };
 
   const handleCheckOut = () => {
-    recordUserCheckOut(user?.id ?? '');
-    setIsCheckedIn(false);
-    setCheckInTime(null);
+    checkOut();
     setLocationError(null);
     showToast({ title: 'Checked Out', message: 'You have successfully checked out.', type: 'success' });
   };

@@ -1,7 +1,8 @@
 // src/components/layout/CheckInButton.tsx
-// Top-bar check-in / check-out, next to Forms. Both actions are allowed only
-// when the device's GPS puts the person inside the ARDHI office geofence.
-import { useState } from 'react';
+// Top-bar check-in / check-out, next to Forms. Checking in asks one thing:
+// physical or remote. Physical check-in and check-out are allowed only when the
+// device's GPS is inside the ARDHI office geofence; remote uses no location.
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useAttendance } from '@/context/AttendanceContext';
@@ -39,12 +40,28 @@ function locate(): Promise<Fix> {
 export function CheckInButton() {
   const { user } = useAuth();
   const { showToast } = useNotifications();
-  const { isCheckedIn, checkInTime, checkOutTime, checkIn, checkOut } = useAttendance();
+  const { isCheckedIn, checkInTime, checkOutTime, checkInMode, checkIn, checkOut } = useAttendance();
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!choosing) return;
+    wrap.current?.querySelector<HTMLButtonElement>('[data-choice]')?.focus();
+    const onDown = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setChoosing(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setChoosing(false); trigger.current?.focus(); } };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [choosing]);
 
   if (!user) return null;
 
-  const run = async () => {
+  const remote = isCheckedIn && checkInMode === 'remote';
+
+  const physical = async () => {
+    setChoosing(false);
     setBusy(true);
     const fix = await locate();
     setBusy(false);
@@ -64,15 +81,32 @@ export function CheckInButton() {
     }
   };
 
-  const title = isCheckedIn
+  const workRemotely = () => {
+    setChoosing(false);
+    checkIn('remote', 'Remote', false);
+    showToast({ title: 'Checked in', message: `Checked in at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}, working remotely.`, type: 'success' });
+  };
+
+  const leaveRemote = () => {
+    checkOut();
+    showToast({ title: 'Checked out', message: `Checked out at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}, remote.`, type: 'success' });
+  };
+
+  const title = remote
+    ? `Checked in remotely at ${checkInTime} — tap to check out`
+    : isCheckedIn
     ? `Checked in at ${checkInTime} — tap to check out (office GPS required)`
     : checkOutTime
-      ? `Checked out at ${checkOutTime} — tap to check in again (office GPS required)`
-      : `Check in — you must be within ${OFFICE_GEOFENCE.radiusMeters} m of the ARDHI office`;
+      ? `Checked out at ${checkOutTime} — tap to check in again`
+      : 'Check in — physical or remote';
 
   return (
+    <div className="relative" ref={wrap}>
     <button
-      onClick={run}
+      ref={trigger}
+      onClick={remote ? leaveRemote : isCheckedIn ? physical : () => setChoosing((c) => !c)}
+      aria-haspopup={isCheckedIn ? undefined : 'true'}
+      aria-expanded={isCheckedIn ? undefined : choosing}
       disabled={busy}
       title={title}
       className={cn(
@@ -90,7 +124,25 @@ export function CheckInButton() {
       <span className="hidden sm:inline">
         {busy ? 'Locating…' : isCheckedIn ? `Check out` : 'Check in'}
       </span>
-      {isCheckedIn && !busy && <span className="hidden lg:inline font-semibold opacity-70">· in {checkInTime}</span>}
+      {isCheckedIn && !busy && <span className="hidden lg:inline font-semibold opacity-70">· {remote ? 'Remote' : 'Physical'}, in {checkInTime}</span>}
     </button>
+    {choosing && !isCheckedIn && (
+      <div role="group" aria-label="How are you working today?" className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 z-50 sm:w-72 bg-white border border-slate-200 rounded-2xl shadow-xl p-3.5 space-y-2.5">
+        <p className="text-sm font-bold text-slate-900">How are you working today?</p>
+        {([
+          { label: 'Physical', sub: 'At the office, checks location', icon: 'apartment', go: physical },
+          { label: 'Remote', sub: 'Anywhere else, no location check', icon: 'home', go: workRemotely },
+        ]).map((o) => (
+          <button key={o.label} type="button" data-choice onClick={o.go} className="w-full flex items-center gap-3 text-left border border-slate-300 rounded-xl p-3 hover:bg-[#E6F4EC] transition-colors">
+            <span className="w-10 h-10 rounded-full bg-[#E6F4EC] text-[#0F6B3E] flex items-center justify-center shrink-0"><span className="material-symbols-outlined text-[20px]" aria-hidden="true">{o.icon}</span></span>
+            <span>
+              <span className="block text-sm font-bold text-slate-900">{o.label}</span>
+              <span className="block text-xs font-semibold text-slate-600">{o.sub}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    )}
+    </div>
   );
 }

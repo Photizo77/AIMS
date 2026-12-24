@@ -10,10 +10,18 @@ import { grantService } from './grantService';
 export interface ProposalSection { key: string; title: string; content: string; }
 export interface ProposalVersion { v: number; savedAt: string; sections: ProposalSection[]; }
 export interface ProposalDocVersion { v: number; savedAt: string; savedBy: string; html: string; }
+/** Where a section was written: the Word document or the section boxes */
+export type WorkPlace = 'document' | 'sections';
 export interface GrantProposal {
   grantId: string; sections: ProposalSection[]; versions: ProposalVersion[]; updatedAt: string;
   /** The Word-style proposal document (sanitised HTML), drafted in AIMS */
   docHtml?: string; docUpdatedAt?: string; docUpdatedBy?: string; docVersions?: ProposalDocVersion[];
+  /** Sections the writer marked ready */
+  ready?: Record<string, boolean>;
+  /** Last time each section was worked on, and where */
+  touched?: Record<string, { where: WorkPlace; at: string; by: string }>;
+  /** Each person's last spot, by name, so AIMS can take them back to it */
+  lastWorked?: Record<string, { key: string; where: WorkPlace; at: string }>;
 }
 
 export const PROPOSAL_SECTION_DEFS: { key: string; title: string; hint: string }[] = [
@@ -32,6 +40,12 @@ onStoreReplaced(STORAGE_KEYS.proposals, () => { const fresh = loadJSON<Record<st
 
 function persist(): void {
   saveJSON(STORAGE_KEYS.proposals, proposals);
+}
+
+function noteWork(p: GrantProposal, key: string, where: WorkPlace, by: string): void {
+  const at = new Date().toISOString();
+  p.touched = { ...p.touched, [key]: { where, at, by } };
+  p.lastWorked = { ...p.lastWorked, [by]: { key, where, at } };
 }
 
 function seedFromGrant(grantId: string): GrantProposal {
@@ -53,15 +67,26 @@ function seedFromGrant(grantId: string): GrantProposal {
 }
 
 export const proposalService = {
+  /** Read without creating one (dashboards) */
+  peekProposal(grantId: string): GrantProposal | undefined {
+    return proposals[grantId];
+  },
+  setReady(grantId: string, key: string, ready: boolean): void {
+    const proposal = this.getProposal(grantId);
+    proposal.ready = { ...proposal.ready, [key]: ready };
+    proposal.updatedAt = new Date().toISOString();
+    persist();
+  },
   getProposal(grantId: string): GrantProposal {
     return proposals[grantId] ?? seedFromGrant(grantId);
   },
   getSection(grantId: string, key: string): ProposalSection | undefined {
     return this.getProposal(grantId).sections.find((s) => s.key === key);
   },
-  updateSection(grantId: string, key: string, content: string): GrantProposal {
+  updateSection(grantId: string, key: string, content: string, by?: string): GrantProposal {
     const proposal = this.getProposal(grantId);
     proposal.sections = proposal.sections.map((s) => (s.key === key ? { ...s, content } : s));
+    if (by) noteWork(proposal, key, 'sections', by);
     proposal.updatedAt = new Date().toISOString();
     persist();
     return proposal;
@@ -84,9 +109,10 @@ export const proposalService = {
     }
     return proposal;
   },
-  saveDocument(grantId: string, html: string, by: string): GrantProposal {
+  saveDocument(grantId: string, html: string, by: string, workedOn?: string | null): GrantProposal {
     const proposal = this.getProposal(grantId);
     proposal.docHtml = html;
+    if (workedOn) noteWork(proposal, workedOn, 'document', by);
     proposal.docUpdatedAt = new Date().toISOString();
     proposal.docUpdatedBy = by;
     proposal.updatedAt = proposal.docUpdatedAt;

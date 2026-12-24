@@ -5,8 +5,8 @@
 // ED/CD:  approve → Awarded, request changes → back to Drafting
 // ============================================================
 
-import { useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { exportRecordSheet } from '@/lib/export';
 import { useNotifications } from '@/context/NotificationContext';
@@ -61,7 +61,15 @@ export function GrantDetail() {
     const found = grantService.getGrantById(grantId || '');
     return found ? { ...found } : null;
   });
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  // The section map links straight to a section: ?write=document|sections&section=<key>
+  const [params] = useSearchParams();
+  const write = params.get('write');
+  const openSection = params.get('section');
+  const [activeTab, setActiveTab] = useState<TabKey>(write === 'document' ? 'document' : write === 'sections' ? 'proposal' : 'overview');
+  useEffect(() => {
+    if (write === 'document') setActiveTab('document');
+    if (write === 'sections') setActiveTab('proposal');
+  }, [write, openSection]);
   const [commentText, setCommentText] = useState('');
   const [edNote, setEdNote] = useState('');
   const [showAddMilestone, setShowAddMilestone] = useState(false);
@@ -409,7 +417,7 @@ export function GrantDetail() {
       })()}
 
       {/* Tabs */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-clip">
         <div className="flex border-b border-slate-200 overflow-x-auto">
           {TABS.map((tab) => (
             <button key={tab.key} onClick={() => setActiveTab(tab.key)} className={cn('px-5 py-3 text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border-b-2', activeTab === tab.key ? 'border-aims-navy text-aims-navy bg-aims-navy/5' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50')}>
@@ -440,8 +448,8 @@ export function GrantDetail() {
           )}
 
           {/* Proposal — sectioned workspace with AI + compliance pack */}
-          {activeTab === 'document' && <ProposalDocument grantId={grant.id} />}
-          {activeTab === 'proposal' && <ProposalWorkspace grantId={grant.id} />}
+          {activeTab === 'document' && <ProposalDocument grantId={grant.id} openSection={write === 'document' ? openSection : null} />}
+          {activeTab === 'proposal' && <ProposalWorkspace grantId={grant.id} openSection={write === 'sections' ? openSection : null} />}
 
           {/* Checklist */}
           {activeTab === 'checklist' && (

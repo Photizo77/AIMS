@@ -13,11 +13,13 @@ import { cn } from '@/lib/utils';
 import { PROPOSAL_SECTION_DEFS, proposalService } from '@/services/proposalService';
 import { complianceService } from '@/services/complianceService';
 import { generateSectionText } from '@/lib/aiEngine';
+import { SectionReadyButton } from '@/components/grants/SectionReadyButton';
 
-export function ProposalWorkspace({ grantId }: { grantId: string }) {
+export function ProposalWorkspace({ grantId, openSection }: { grantId: string; openSection?: string | null }) {
   const { user } = useAuth();
   const { showToast } = useNotifications();
-  const [activeKey, setActiveKey] = useState(PROPOSAL_SECTION_DEFS[0].key);
+  const [activeKey, setActiveKey] = useState(() => PROPOSAL_SECTION_DEFS.find((d) => d.key === openSection)?.key ?? PROPOSAL_SECTION_DEFS[0].key);
+  const box = useRef<HTMLTextAreaElement>(null);
   const [proposal, setProposal] = useState(() => proposalService.getProposal(grantId));
   const [draft, setDraft] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -34,11 +36,26 @@ export function ProposalWorkspace({ grantId }: { grantId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, grantId]);
 
+  // Arrived from the section map: open that section with the cursor at the end.
+  useEffect(() => {
+    if (!openSection || !PROPOSAL_SECTION_DEFS.some((d) => d.key === openSection)) return;
+    setActiveKey(openSection);
+    const id = window.setTimeout(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.scrollTop = el.scrollHeight;
+      el.scrollIntoView({ block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [openSection, grantId]);
+
   const autosave = (content: string) => {
     setDraft(content);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      const updated = proposalService.updateSection(grantId, activeKey, content);
+      const updated = proposalService.updateSection(grantId, activeKey, content, user?.name);
       setProposal({ ...updated });
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 1500);
@@ -49,7 +66,7 @@ export function ProposalWorkspace({ grantId }: { grantId: string }) {
     setGenerating(true);
     const text = await generateSectionText(activeKey, grantId);
     setDraft(text);
-    const updated = proposalService.updateSection(grantId, activeKey, text);
+    const updated = proposalService.updateSection(grantId, activeKey, text, user?.name);
     setProposal({ ...updated });
     setGenerating(false);
     showToast({ title: 'AI Draft Ready', message: `"${activeDef.title}" drafted — review and tailor it.`, type: 'success' });
@@ -109,11 +126,15 @@ export function ProposalWorkspace({ grantId }: { grantId: string }) {
 
         {/* Editor */}
         <div className="lg:col-span-2 space-y-3">
-          <div>
-            <p className="text-sm font-bold text-slate-900">{activeDef.title}</p>
-            <p className="text-[10px] text-slate-500">{activeDef.hint}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-slate-900">{activeDef.title}</p>
+              <p className="text-[10px] text-slate-500">{activeDef.hint}</p>
+            </div>
+            <SectionReadyButton grantId={grantId} sectionKey={activeKey} />
           </div>
           <textarea
+            ref={box}
             value={draft}
             onChange={(e) => autosave(e.target.value)}
             rows={14}

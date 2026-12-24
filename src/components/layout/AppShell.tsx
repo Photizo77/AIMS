@@ -15,6 +15,8 @@ import { armFlashSync, flashAllSystemData } from '@/lib/storage';
 
 export function AppShell() {
   const location = useLocation();
+  // Each page opens at its top, not where the last page was scrolled to.
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
   useEffect(() => { localStorage.setItem('sidebar-collapsed', String(collapsed)); }, [collapsed]);

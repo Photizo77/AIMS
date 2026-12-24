@@ -33,6 +33,7 @@ import { ACTIVE_STAFF } from '@/data/roster';
 import { GRANT_STAGES, daysUntil } from '@/data/grants';
 import { KpiTiles, VisualCard, GreenPill, FunnelChart, GreenDonut, GreenBars, CheckInHeatmap } from '@/components/dashboard/ExecVisuals';
 import { useAdvancedFilter } from '@/components/ui/AdvancedFilter';
+import { SectionMap } from '@/components/grants/SectionMap';
 import { GrantsLeadPanel } from '@/components/grants/GrantsLeadPanel';
 import { FundDashboard } from '@/components/finance/FundDashboard';
 import { PeopleOpsDashboard } from '@/components/admin/PeopleOpsDashboard';
@@ -572,11 +573,6 @@ function GrantDashboard() {
   const next = [...mine].sort((x, y) => x.deadline.localeCompare(y.deadline))[0];
   const myDrafting = mine.filter((g) => g.stage === 'drafting').length;
   const dueSoon = [...mine, ...claimable].filter((g) => daysUntil(g.deadline) <= 30).sort((x, y) => x.deadline.localeCompare(y.deadline));
-  const funnel = GRANT_STAGES.filter((st) => st.key !== 'declined').map((st) => {
-    const inStage = current.filter((g) => g.stage === st.key);
-    const total = sumGrants(inStage, st.key === 'awarded' ? 'awarded' : 'requested', cur);
-    return { label: st.label, count: inStage.length, detail: total > 0 ? formatMoney(total, cur) : undefined };
-  });
 
   const claim = (id: string, title: string) => {
     grantService.expressInterest(id, user.name);
@@ -603,11 +599,7 @@ function GrantDashboard() {
 
       {isManager && <GrantsLeadPanel showTiles={false} />}
 
-      {!isManager && (
-        <VisualCard title="Grant pipeline" subtitle="Every live grant by stage" action={<CurrencySelect />}>
-          <FunnelChart stages={funnel} onStage={() => navigate('/grants')} />
-        </VisualCard>
-      )}
+      {(!isManager || mine.length > 0) && <SectionMap grants={mine} person={user.name} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <VisualCard title="Deadlines in the next 30 days" subtitle="Your grants and ones open to claim">
@@ -631,7 +623,7 @@ function GrantDashboard() {
             </ul>
           )}
         </VisualCard>
-        <VisualCard title="Open to claim" subtitle="Take a grant on — you become its handler">
+        <VisualCard title="Open to claim" subtitle="Take a grant on — you become its handler" action={<CurrencySelect />}>
           {claimable.length === 0 ? (
             <p className="text-xs font-semibold text-slate-400 py-6 text-center">Every live grant has a handler.</p>
           ) : (

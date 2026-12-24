@@ -13,6 +13,9 @@ import { proposalService, PROPOSAL_SECTION_DEFS } from '@/services/proposalServi
 import { grantService } from '@/services/grantService';
 import { downloadFile } from '@/lib/storage';
 import { cn } from '@/lib/utils';
+import { useLiveData } from '@/lib/useLiveData';
+import { SECTION_SHORT, sectionCells, sectionHeadings } from '@/lib/sectionMap';
+import { SectionReadyButton } from '@/components/grants/SectionReadyButton';
 
 const ALLOWED = {
   ALLOWED_TAGS: ['p', 'br', 'h1', 'h2', 'h3', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'div', 'hr', 'sup', 'sub'],
@@ -53,16 +56,19 @@ function wordFile(title: string, body: string): string {
 
 type Cmd = { icon: string; label: string; run: () => void; active?: string };
 
-export function ProposalDocument({ grantId }: { grantId: string }) {
+export function ProposalDocument({ grantId, openSection }: { grantId: string; openSection?: string | null }) {
+  useLiveData();
   const { user } = useAuth();
   const { showToast } = useNotifications();
   const editor = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [status, setStatus] = useState<'saved' | 'saving' | 'idle'>('idle');
-  const [versions, setVersions] = useState(() => proposalService.getProposal(grantId).docVersions ?? []);
+  const [versions, setVersions] = useState(() => proposalService.peekProposal(grantId)?.docVersions ?? []);
   const [showVersions, setShowVersions] = useState(false);
   const [words, setWords] = useState(0);
+  const [atSection, setAtSection] = useState<string | null>(null);
+  const worked = useRef<string | null>(null); // section edited since the last save
   const grant = grantService.getGrantById(grantId);
   const title = grant?.title ?? 'Grant proposal';
 
@@ -76,15 +82,85 @@ export function ProposalDocument({ grantId }: { grantId: string }) {
      
   }, [grantId]);
 
+  /** The section the cursor is in: the last section heading before it */
+  const sectionAtCursor = (): string | null => {
+    const root = editor.current, node = window.getSelection()?.anchorNode;
+    if (!root || !node || !root.contains(node)) return null;
+    let key: string | null = null;
+    sectionHeadings(root).forEach((h) => {
+      const pos = h.el.compareDocumentPosition(node);
+      if (h.el === node || pos & Node.DOCUMENT_POSITION_CONTAINED_BY || pos & Node.DOCUMENT_POSITION_FOLLOWING) key = h.key;
+    });
+    return key;
+  };
+  const trackCursor = () => { const k = sectionAtCursor(); if (k) setAtSection(k); };
+
+  /** Go to a section and put the cursor at the end of what is written there */
+  const goToSection = (key: string) => {
+    const root = editor.current;
+    const def = PROPOSAL_SECTION_DEFS.find((d) => d.key === key);
+    if (!root || !def) return;
+    let heads = sectionHeadings(root);
+    if (!heads.some((h) => h.key === key)) {
+      // The document has no such heading yet: add one at the end (kept once they type).
+      const h2 = document.createElement('h2'); h2.textContent = def.title;
+      const para = document.createElement('p'); para.append(document.createElement('br'));
+      root.append(h2, para);
+      heads = sectionHeadings(root);
+    }
+    const head = heads.find((h) => h.key === key)?.el;
+    if (!head) return;
+    const nextHead = [...root.querySelectorAll('h1, h2')].find((el) => el !== head && head.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const range = document.createRange();
+    range.setStartAfter(head);
+    if (nextHead) range.setEndBefore(nextHead); else range.setEnd(root, root.childNodes.length);
+    if (range.toString().trim() === def.hint) {
+      // Only the hint is there: select it so typing replaces it.
+      const para = head.nextElementSibling;
+      if (para) range.selectNodeContents(para);
+    } else {
+      const last = nextHead ? nextHead.previousElementSibling : root.lastElementChild;
+      if (last && last !== head) range.selectNodeContents(last);
+      range.collapse(false);
+    }
+    root.focus({ preventScroll: true });
+    const sel = window.getSelection();
+    sel?.removeAllRanges(); sel?.addRange(range);
+    const end = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+    (end && root.contains(end) && end !== root ? end : head).scrollIntoView({ block: 'center' });
+    setAtSection(key);
+  };
+  useEffect(() => {
+    if (!openSection) return;
+    const id = window.setTimeout(() => goToSection(openSection), 60);
+    return () => window.clearTimeout(id);
+  }, [openSection, grantId]);
+
+  // Typing over a selected hint: drop the hint's italics so the text is normal.
+  useEffect(() => {
+    const root = editor.current;
+    if (!root) return;
+    const onBefore = (e: InputEvent) => {
+      if (!e.inputType.startsWith('insert')) return;
+      const picked = window.getSelection()?.toString().trim();
+      if (picked && PROPOSAL_SECTION_DEFS.some((d) => d.hint === picked) && document.queryCommandState('italic')) document.execCommand('removeFormat');
+    };
+    root.addEventListener('beforeinput', onBefore);
+    return () => root.removeEventListener('beforeinput', onBefore);
+  }, []);
+
   const countWords = () => (editor.current?.innerText.trim().split(/\s+/).filter(Boolean).length ?? 0);
 
   const save = () => {
     if (!editor.current) return;
-    proposalService.saveDocument(grantId, clean(editor.current.innerHTML), user?.name ?? 'Grant writer');
+    proposalService.saveDocument(grantId, clean(editor.current.innerHTML), user?.name ?? 'Grant writer', worked.current);
+    worked.current = null;
     setStatus('saved');
   };
   const onInput = () => {
     setStatus('saving');
+    const k = sectionAtCursor();
+    if (k) { worked.current = k; setAtSection(k); }
     setWords(countWords());
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(save, 800);
@@ -205,8 +281,23 @@ export function ProposalDocument({ grantId }: { grantId: string }) {
         </div>
       </div>
 
+      {/* Stays in view while writing */}
+      <div className="sticky top-16 z-10 bg-white py-2 space-y-2">
+      {/* Sections: jump to one, and mark it ready */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {sectionCells(proposalService.peekProposal(grantId), grant?.description).map((c) => (
+          <button
+            key={c.key} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => goToSection(c.key)} aria-current={atSection === c.key ? 'true' : undefined}
+            className={cn('px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1', atSection === c.key ? 'bg-slate-800 border-slate-800 text-white' : c.state === 'ready' ? 'bg-[#E6F4EC] border-[#BFE3CF] text-slate-900' : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-50')}
+          >
+            {c.state === 'ready' && <span className="material-symbols-outlined text-[15px]" aria-label="Ready">check</span>}{SECTION_SHORT[c.key]}
+          </button>
+        ))}
+        {atSection && <span className="ml-auto"><SectionReadyButton grantId={grantId} sectionKey={atSection} /></span>}
+      </div>
+
       {/* Toolbar */}
-      <div className="sticky top-0 z-10 bg-white border border-slate-200 rounded-xl px-2 py-1.5 flex items-center gap-1 flex-wrap" role="toolbar" aria-label="Formatting">
+      <div className="bg-white border border-slate-200 rounded-xl px-2 py-1.5 flex items-center gap-1 flex-wrap" role="toolbar" aria-label="Formatting">
         {groups.map((g, gi) => (
           <div key={gi} className={cn('flex items-center gap-0.5', gi > 0 && 'pl-1 ml-1 border-l border-slate-200')}>
             {g.map((c) => (
@@ -218,6 +309,7 @@ export function ProposalDocument({ grantId }: { grantId: string }) {
         ))}
         <span className="ml-auto text-[11px] font-semibold text-slate-400 pr-2">{words.toLocaleString()} words · {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : 'Up to date'}</span>
       </div>
+      </div>
 
       {/* The page */}
       <div className="bg-slate-100 rounded-xl p-4 sm:p-8 overflow-x-auto">
@@ -226,6 +318,8 @@ export function ProposalDocument({ grantId }: { grantId: string }) {
           contentEditable
           suppressContentEditableWarning
           onInput={onInput}
+          onKeyUp={trackCursor}
+          onMouseUp={trackCursor}
           onPaste={onPaste}
           onBlur={save}
           spellCheck
