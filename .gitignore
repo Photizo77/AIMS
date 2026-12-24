@@ -21,3 +21,8 @@ Thumbs.db
 # Local-only sign-in details (never commit)
 docs/*.local.md
 docs/DEMO_LOGINS.md
+
+# Environment files — never commit secrets
+.env
+.env.*
+!.env.example
