@@ -113,24 +113,54 @@ jobs:
       - name: Package the build
         run: tar -czf aims-web.tar.gz -C dist .
 
+      - name: Prepare SSH key and host keys
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
+
+      - name: Preflight key — staging
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh staging key
+
+      - name: Preflight net — staging
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh staging net
+
+      - name: Preflight auth — staging
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh staging auth
+
+      - name: Preflight layout — staging
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh staging layout
+
       - name: Upload build to the server
         if: steps.creds.outputs.ready == 'true'
         run: |
-          install -m 700 -d ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          scp -i ~/.ssh/id_deploy aims-web.tar.gz \
+          set -euo pipefail
+          scp -i ~/.ssh/id_deploy -o BatchMode=yes aims-web.tar.gz \
             "${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}:/tmp/aims-web-${{ github.sha }}.tar.gz"
 
       - name: Run the staging release (health-checked, auto-rollback)
         if: steps.creds.outputs.ready == 'true'
         run: |
-          install -m 700 -d ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          scp -i ~/.ssh/id_deploy deploy/release.sh \
+          set -euo pipefail
+          scp -i ~/.ssh/id_deploy -o BatchMode=yes deploy/release.sh \
             "${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}:/srv/aims/staging/release.sh"
           ssh -i ~/.ssh/id_deploy "${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}" \
             "chmod +x /srv/aims/staging/release.sh && /srv/aims/staging/release.sh staging ${{ github.sha }} - /tmp/aims-web-${{ github.sha }}.tar.gz"
@@ -176,14 +206,46 @@ jobs:
       - name: Package the build
         run: tar -czf aims-web.tar.gz -C dist .
 
+      - name: Prepare SSH key and host keys
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
+
+      - name: Preflight key — production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh production key
+
+      - name: Preflight net — production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh production net
+
+      - name: Preflight auth — production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh production auth
+
+      - name: Preflight layout — production
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || 'deploy' }}
+        run: bash deploy/preflight.sh production layout
+
       - name: Upload and release to production
         if: steps.creds.outputs.ready == 'true'
         run: |
           set -euo pipefail
-          install -m 700 -d ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           USER_="${{ secrets.DEPLOY_USER || 'deploy' }}"
           HOST="${{ secrets.DEPLOY_HOST }}"
           scp -i ~/.ssh/id_deploy aims-web.tar.gz "$USER_@$HOST:/tmp/aims-web-${{ github.sha }}.tar.gz"
