@@ -145,6 +145,17 @@ jobs:
             exit 1
           fi
 
+      - name: Preflight keyhdr — staging
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          FIRST=$(head -1 ~/.ssh/id_deploy | cut -c1-40)
+          echo "first line: $FIRST"
+          if ! grep -q "PRIVATE KEY" ~/.ssh/id_deploy; then
+            echo "::error title=DEPLOY_SSH_KEY is not a private key::$FIRST — the secret must contain the whole -----BEGIN OPENSSH PRIVATE KEY----- block"
+            exit 1
+          fi
+          echo "::notice title=DEPLOY_SSH_KEY header ok::$FIRST"
+
       - name: Preflight keyfmt — staging
         if: steps.creds.outputs.ready == 'true'
         env:
@@ -263,6 +274,17 @@ jobs:
             echo "::error title=DEPLOY_SSH_KEY is empty or too short::$BYTES bytes. Set the secret to the FULL private key file (~400+ bytes for ed25519)."
             exit 1
           fi
+
+      - name: Preflight keyhdr — production
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          FIRST=$(head -1 ~/.ssh/id_deploy | cut -c1-40)
+          echo "first line: $FIRST"
+          if ! grep -q "PRIVATE KEY" ~/.ssh/id_deploy; then
+            echo "::error title=DEPLOY_SSH_KEY is not a private key::$FIRST — the secret must contain the whole -----BEGIN OPENSSH PRIVATE KEY----- block"
+            exit 1
+          fi
+          echo "::notice title=DEPLOY_SSH_KEY header ok::$FIRST"
 
       - name: Preflight keyfmt — production
         if: steps.creds.outputs.ready == 'true'
