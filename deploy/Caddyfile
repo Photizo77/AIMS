@@ -1,26 +1,69 @@
 # /etc/caddy/Caddyfile — AIMS on Contabo
+#
 # Caddy terminates TLS (automatic HTTPS) and serves the built app as static
 # files, reverse-proxying the API containers that Docker binds to localhost.
 #
-#   aims.ardhi.org.ug           → production web  (/srv/aims/production/web/current)
-#   aims-api.ardhi.org.ug       → production API  (127.0.0.1:3002)
-#   aims-staging.ardhi.org.ug   → staging web     (/srv/aims/staging/web/current)
+#   http://13.140.183.18          → production web + API at /api  (no DNS needed)
+#   aims.ardhi.org.ug             → production web  (/srv/aims/production/web/current)
+#   aims-api.ardhi.org.ug         → production API  (127.0.0.1:3002)
+#   aims-staging.ardhi.org.ug     → staging web     (/srv/aims/staging/web/current)
 #   aims-api-staging.ardhi.org.ug → staging API     (127.0.0.1:3001)
+#
+# The app is built with a RELATIVE api base (VITE_API_URL=/api), so every site
+# block proxies /api/* to its own API container: the same bundle works on the
+# bare IP today and on the domain once DNS resolves — no rebuild needed.
 
 {
 	email               admin@ardhi.org.ug
-	# Caddy stores its certificates here; owned by the caddy user.
 	storage             file_system /var/lib/caddy/.local/share/caddy
+}
+
+# ── Bare-IP access: production web + API, no DNS/TLS required ────────────────
+# Lets the system be used immediately at http://13.140.183.18 while the domain
+# delegation settles. HTTP only — no certificate can be issued for a bare IP.
+http://13.140.183.18 {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:3002
+	}
+
+	handle {
+		root * /srv/aims/production/web/current
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options        "SAMEORIGIN"
+		Referrer-Policy        "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/ip-web.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
 }
 
 # ── Production web ───────────────────────────────────────────────────────────
 aims.ardhi.org.ug {
-	root * /srv/aims/production/web/current
 	encode zstd gzip
 
-	# SPA: every non-file route falls back to index.html
-	try_files {path} /index.html
-	file_server
+	# Same-origin API for the app bundle (relative VITE_API_URL=/api)
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:3002
+	}
+
+	handle {
+		root * /srv/aims/production/web/current
+		# SPA: every non-file route falls back to index.html
+		try_files {path} /index.html
+		file_server
+	}
 
 	# Hashed assets are immutable; index.html must never be cached.
 	@assets path /assets/*
@@ -45,10 +88,10 @@ aims.ardhi.org.ug {
 }
 
 # NOTE: the apex domain ardhi.org.ug is the organisation's existing website and
-# is deliberately NOT handled here — this server only serves the four AIMS
-# hostnames above. Do not add an apex block: it would take over ardhi.org.ug.
+# is deliberately NOT handled here — this server only serves the hostnames
+# above. Do not add an apex block: it would take ardhi.org.ug over.
 
-# ── Production API ───────────────────────────────────────────────────────────
+# ── Production API (direct hostname, for API clients) ────────────────────────
 aims-api.ardhi.org.ug {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3002 {
@@ -71,10 +114,17 @@ aims-api.ardhi.org.ug {
 
 # ── Staging web ──────────────────────────────────────────────────────────────
 aims-staging.ardhi.org.ug {
-	root * /srv/aims/staging/web/current
 	encode zstd gzip
-	try_files {path} /index.html
-	file_server
+
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:3001
+	}
+
+	handle {
+		root * /srv/aims/staging/web/current
+		try_files {path} /index.html
+		file_server
+	}
 
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
@@ -96,7 +146,7 @@ aims-staging.ardhi.org.ug {
 	}
 }
 
-# ── Staging API ──────────────────────────────────────────────────────────────
+# ── Staging API (direct hostname, for API clients) ───────────────────────────
 aims-api-staging.ardhi.org.ug {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3001 {

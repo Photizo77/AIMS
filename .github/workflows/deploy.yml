@@ -81,7 +81,7 @@ jobs:
       url: https://aims-staging.ardhi.org.ug
     env:
       AIMS_ENV: staging
-      API_BASE: https://aims-api-staging.ardhi.org.ug
+      API_BASE: /api   # same-origin; Caddy proxies /api/* to the API container
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       - uses: actions/checkout@v4
@@ -221,7 +221,7 @@ jobs:
       url: https://aims.ardhi.org.ug
     env:
       AIMS_ENV: production
-      API_BASE: https://aims-api.ardhi.org.ug
+      API_BASE: /api   # same-origin; Caddy proxies /api/* to the API container
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       - uses: actions/checkout@v4
