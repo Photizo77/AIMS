@@ -122,9 +122,18 @@ jobs:
           set -euo pipefail
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
-          # A secret pasted with literal \n escapes (common) is expanded and retried.
+          # Normalise common paste artefacts before deciding the key is wrong:
+          #  1. a leading "DEPLOY_SSH_KEY=" or surrounding quotes
+          sed -i -e 's/^DEPLOY_SSH_KEY=//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//" ~/.ssh/id_deploy || true
+          #  2. literal \n escapes instead of real newlines
           if ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
             printf '%b\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          fi
+          #  3. only the base64 body was pasted — re-add the OpenSSH header/footer
+          if ! grep -q 'PRIVATE KEY' ~/.ssh/id_deploy && head -c 20 ~/.ssh/id_deploy | grep -q '^b3BlbnNzaC1rZXk'; then
+            { echo '-----BEGIN OPENSSH PRIVATE KEY-----'; cat ~/.ssh/id_deploy; printf '\n-----END OPENSSH PRIVATE KEY-----\n'; } > ~/.ssh/id_deploy.wrapped
+            mv ~/.ssh/id_deploy.wrapped ~/.ssh/id_deploy
+            echo "wrapped a base64-only DEPLOY_SSH_KEY with OpenSSH header/footer"
           fi
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
@@ -252,9 +261,18 @@ jobs:
           set -euo pipefail
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
-          # A secret pasted with literal \n escapes (common) is expanded and retried.
+          # Normalise common paste artefacts before deciding the key is wrong:
+          #  1. a leading "DEPLOY_SSH_KEY=" or surrounding quotes
+          sed -i -e 's/^DEPLOY_SSH_KEY=//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//" ~/.ssh/id_deploy || true
+          #  2. literal \n escapes instead of real newlines
           if ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
             printf '%b\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          fi
+          #  3. only the base64 body was pasted — re-add the OpenSSH header/footer
+          if ! grep -q 'PRIVATE KEY' ~/.ssh/id_deploy && head -c 20 ~/.ssh/id_deploy | grep -q '^b3BlbnNzaC1rZXk'; then
+            { echo '-----BEGIN OPENSSH PRIVATE KEY-----'; cat ~/.ssh/id_deploy; printf '\n-----END OPENSSH PRIVATE KEY-----\n'; } > ~/.ssh/id_deploy.wrapped
+            mv ~/.ssh/id_deploy.wrapped ~/.ssh/id_deploy
+            echo "wrapped a base64-only DEPLOY_SSH_KEY with OpenSSH header/footer"
           fi
           chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${KNOWN:-}" | tr -d '\r' > ~/.ssh/known_hosts
