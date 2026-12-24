@@ -33,7 +33,7 @@ Then:
    - `/srv/aims/production/api.env` ← from `deploy/env/api.production.env.example`
    Use the **staging branch** of the Neon project for staging, the **production
    branch** for production.
-2. **Deploy key** — add your CI public key to `/home/deploy/.ssh/authorized_keys`.
+2. **Deploy key** — add `aims_ci_deploy_ci.pub` to `/home/deploy/.ssh/authorized_keys`.
 3. **GHCR read login on the server** (the API image is private):
 
    ```bash
@@ -52,7 +52,7 @@ Then:
 |---|---|
 | `DEPLOY_HOST` | Contabo IP address |
 | `DEPLOY_USER` | `deploy` |
-| `DEPLOY_SSH_KEY` | private key for the deploy user |
+| `DEPLOY_SSH_KEY` | the whole of `~/.ssh/aims_ci_deploy_ci` (no passphrase; not `aims_ci_deploy`, which has one) |
 | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -H <host>` |
 
 **Environments** (Settings → Environments): create `staging` and `production`.

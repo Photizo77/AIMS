@@ -69,10 +69,9 @@ if want keyfmt; then
       ssh-keygen -y -f "$KEY" 2>/dev/null | cut -c1-80 | sed 's/^/      /'
     else
       bad "ssh-keygen cannot read the key — passphrase-protected or truncated"
-      note "create a dedicated key with no passphrase, then store it as the secret:"
-      note "    ssh-keygen -t ed25519 -N \"\" -C aims-deploy -f ~/.ssh/aims_deploy"
-      note "    ssh-copy-id -i ~/.ssh/aims_deploy.pub ${SSH_USER}@${HOST}"
-      note "    gh secret set DEPLOY_SSH_KEY --body-file ~/.ssh/aims_deploy"
+      note "DEPLOY_SSH_KEY must hold the whole of ~/.ssh/aims_ci_deploy_ci (no passphrase,"
+      note "already accepted by the server) — not aims_ci_deploy, which has a passphrase:"
+      note "    gh secret set DEPLOY_SSH_KEY < ~/.ssh/aims_ci_deploy_ci"
     fi
   fi
   [[ "$GROUP" == "keyfmt" ]] && finish

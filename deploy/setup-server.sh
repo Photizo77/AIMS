@@ -48,7 +48,7 @@ if [[ -f /root/.ssh/authorized_keys && ! -f /home/$DEPLOY_USER/.ssh/authorized_k
   install -m 600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /root/.ssh/authorized_keys "/home/$DEPLOY_USER/.ssh/authorized_keys"
   echo "  copied /root/.ssh/authorized_keys → /home/$DEPLOY_USER/.ssh/authorized_keys"
 else
-  echo "  add your CI public key to /home/$DEPLOY_USER/.ssh/authorized_keys (paste it when you have it)"
+  echo "  add the CI public key (aims_ci_deploy_ci.pub) to /home/$DEPLOY_USER/.ssh/authorized_keys (paste it when you have it)"
 fi
 # Hardening: no password logins, no root login
 sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
@@ -128,6 +128,6 @@ Next steps
                          aims-co.org → same
                          api / api-staging / staging → same
   2. Fill $APP_ROOT/staging/api.env and $APP_ROOT/production/api.env  (chmod 600)
-  3. Add the CI deploy key to /home/$DEPLOY_USER/.ssh/authorized_keys
+  3. Add the CI deploy key (aims_ci_deploy_ci.pub) to /home/$DEPLOY_USER/.ssh/authorized_keys
   4. Push to dev (staging) / main-production (production) — the pipeline takes over.
 EOF

@@ -14,7 +14,7 @@ name: Deploy (Contabo)
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   DEPLOY_HOST        Contabo IP address
 #   DEPLOY_USER        deploy
-#   DEPLOY_SSH_KEY     private key for the deploy user
+#   DEPLOY_SSH_KEY     private key for the deploy user (aims_ci_deploy_ci, no passphrase)
 #   DEPLOY_KNOWN_HOSTS output of `ssh-keyscan -H <host>`
 #
 # Until DEPLOY_HOST exists the job records a notice and exits green, so the
