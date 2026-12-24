@@ -84,12 +84,19 @@ if ! command -v caddy >/dev/null 2>&1; then
   apt-get update -qq
   apt-get install -y -qq caddy
 fi
-install -d -o caddy -g caddy /var/log/caddy
+install -d -m 750 -o caddy -g caddy /var/log/caddy
+# Caddy runs as the `caddy` user. If the log dir/files belong to root, `caddy run`
+# exits with "open /var/log/caddy/…: permission denied" and every reverse proxy
+# stays down — so make the whole tree caddy-owned before (re)starting.
+chown -R caddy:caddy /var/log/caddy
 if [[ -f "$CADDYFILE_SRC" ]]; then
   install -m 644 "$CADDYFILE_SRC" /etc/caddy/Caddyfile
   caddy validate --config /etc/caddy/Caddyfile || { echo "Caddyfile is invalid — fix it before reloading"; exit 1; }
-  systemctl enable --now caddy
-  systemctl reload caddy
+  systemctl enable caddy
+  # restart, not reload: a reload fails silently if the running instance was not
+  # started by this unit, which leaves the old config serving.
+  systemctl restart caddy || { echo "  ⚠ caddy failed to start — journalctl -xeu caddy | tail -40"; exit 1; }
+  systemctl is-active --quiet caddy && echo "  ✓ Caddy running"
 else
   echo "  ⚠ Caddyfile not found at $CADDYFILE_SRC — copy deploy/Caddyfile to /etc/caddy/Caddyfile"
 fi
