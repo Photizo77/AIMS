@@ -106,6 +106,13 @@ async function main() {
   if (cmd === 'invite') {
     const file = args[0] || '/tmp/invite.tsv';
     const fs = await import('node:fs');
+    // sendInvite() runs inside the real notification services, which reach the
+    // database through the app's own drizzle pool — that pool must be
+    // initialized here or issueInviteCode()/dispatch() throw "Database not
+    // initialized" and no code is created (the accounts still get inserted,
+    // which is exactly how the first run lost its emails).
+    const { initializeDatabase } = await import('../dist/config/database.js');
+    await initializeDatabase();
     // The real invitation sender from the running image: same activation-code
     // email POST /admin/users sends, so this path cannot drift from it.
     const { sendInvite } = await import('../dist/services/notifications/accounts.js');
@@ -123,32 +130,45 @@ async function main() {
       const department = rawDept || (role === 'INNOVATOR' ? 'Innovation' : 'Grants');
 
       const existing = await client.query('select id, email, name, role from users where email = $1', [email]);
+      let user;
       if (existing.rows.length) {
-        console.log(`  · ${name.padEnd(26)} ${email} — already exists, skipped`);
-        skipped++;
-        continue;
+        user = existing.rows[0];
+        // An account with no live activation code never received its invitation
+        // (or the code expired) — send one now. A live code means the invite is
+        // already sitting in their inbox, so leave it alone.
+        const live = await client.query(
+          `select 1 from auth_tokens
+            where user_id = $1 and purpose = 'invite' and used_at is null and expires_at > now()`,
+          [user.id]
+        );
+        if (live.rows.length) {
+          console.log(`  · ${name.padEnd(26)} ${email} — already invited, skipped`);
+          skipped++;
+          continue;
+        }
+        console.log(`  ~ ${name.padEnd(26)} ${email} — account exists with no live code, inviting now`);
+      } else {
+        const pw = randomBytes(12).toString('hex').slice(0, 24); // nobody ever sees this
+        const inserted = await client.query(
+          `insert into users (email, name, password_hash, role, status, department, mfa_enabled, mfa_method)
+           values ($1, $2, $3, $4, 'active', $5, false, 'email')
+           returning id, email, name, role`,
+          [email, name, bcrypt.hashSync(pw, 10), role, department]
+        );
+        created++;
+        user = inserted.rows[0];
       }
-
-      const pw = randomBytes(12).toString('hex').slice(0, 24); // nobody ever sees this
-      const inserted = await client.query(
-        `insert into users (email, name, password_hash, role, status, department, mfa_enabled, mfa_method)
-         values ($1, $2, $3, $4, 'active', $5, false, 'email')
-         returning id, email, name, role`,
-        [email, name, bcrypt.hashSync(pw, 10), role, department]
-      );
-      created++;
-      const user = inserted.rows[0];
 
       try {
         const sent = await sendInvite(user);
-        if (sent) { console.log(`  ✓ ${name.padEnd(26)} ${email} — ${role} (invite emailed)`); invited++; }
-        else { console.log(`  ⚠ ${name.padEnd(26)} ${email} — ${role} (account created, EMAIL NOT SENT)`); problems++; }
+        if (sent) { console.log(`  ✓ ${name.padEnd(26)} ${email} — ${user.role} (invite emailed)`); invited++; }
+        else { console.log(`  ⚠ ${name.padEnd(26)} ${email} — ${user.role} (EMAIL NOT SENT)`); problems++; }
       } catch (e) {
         console.log(`  ✗ ${name.padEnd(26)} ${email} — invite failed: ${e.message}`);
         problems++;
       }
     }
-    console.log(`── created ${created} · invited ${invited} · already existed ${skipped} · problems ${problems}`);
+    console.log(`── created ${created} · invited ${invited} · already invited ${skipped} · problems ${problems}`);
     return;
   }
 
