@@ -323,6 +323,76 @@ export async function initialSync(extraNames: string[] = []): Promise<InitialSyn
   if (hadDemo) setDemoMode(false);
 
   const names = [...SYNCABLE_NAMES.filter((n) => isSyncEnabled(n)), ...extraNames];
+
+  // ── Fast path: every domain in ONE request ──
+  // Each domain used to be its own GET /collections/:name. On a link with
+  // ~0.5 s of latency that is twenty round trips before the app is usable,
+  // which is what made startup look stuck. GET /collections?data=1 returns
+  // them all in a single query.
+  const bulk = await apiRequest<{
+    collections: { name: string; records: unknown; updatedAt: string }[];
+    denied?: string[];
+    missing?: string[];
+  }>(`/collections?data=1&names=${encodeURIComponent(names.map(storageKeyFor).join(','))}`, { auth: true });
+
+  if (bulk.ok && Array.isArray(bulk.data?.collections)) {
+    const rows = new Map(bulk.data.collections.map((c) => [c.name, c]));
+    const denied = new Set(bulk.data.denied ?? []);
+    const missing = new Set(bulk.data.missing ?? []);
+
+    for (const name of names) {
+      const key = storageKeyFor(name);
+      const row = rows.get(key);
+      if (row) {
+        const server: CollectionData = isCollectionData(row.records) ? row.records : [];
+        const local = localRecords(name);
+        if (JSON.stringify(local ?? []) !== JSON.stringify(server)) {
+          writeLocal(name, server);
+          out.changed.push(name);
+        }
+        rememberBase(name, server);
+        setMeta(name, { serverUpdatedAt: row.updatedAt, lastPulledAt: new Date().toISOString() });
+        verified.add(name);
+        continue;
+      }
+      if (denied.has(key)) {
+        // Restricted for this role: drop any local copy the browser still holds.
+        if (localRecords(name) !== null) {
+          try { localStorage.removeItem(key); } catch { /* ignore */ }
+          out.changed.push(name);
+        }
+        continue;
+      }
+      if (missing.has(key)) {
+        // No server copy yet.
+        verified.add(name);
+        const local = localRecords(name);
+        if (hadDemo) {
+          if (local !== null) {
+            try { localStorage.removeItem(key); } catch { /* ignore */ }
+            out.changed.push(name);
+          }
+          continue;
+        }
+        if (hasContent(local)) {
+          const pushed = await pushRecords(name, local as CollectionData);
+          if (pushed.ok) out.uploaded.push(name);
+          else out.errors.push(`${name}: ${pushed.error ?? 'upload failed'}`);
+        }
+        continue;
+      }
+      // The server answered but said nothing about this domain: leave it
+      // unverified so a save is never pushed over an unknown server copy.
+      out.errors.push(`${name}: not in the bulk response`);
+    }
+
+    syncReady = true;
+    return out;
+  }
+
+  // ── Fallback: one request per domain ──
+  // Reached when the bulk read is unavailable (older API, 5xx, timeout) —
+  // startup must still work, just slower.
   await Promise.all(names.map(async (name) => {
     const key = storageKeyFor(name);
     const res = await apiRequest<{ name: string; records: CollectionData; updatedAt: string }>(

@@ -5,7 +5,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { NotificationProvider } from '@/context/NotificationContext';
 import { AttendanceProvider } from '@/context/AttendanceContext';
-import { SyncEngine } from '@/components/sync/SyncEngine';
+import { SyncGate } from '@/components/sync/SyncEngine';
 import { roleLanding } from '@/config/navigation';
 
 // Auth & Layout
@@ -50,8 +50,8 @@ function RoleHome() {
 export function App() {
   return (
     <AuthProvider>
-      <SyncEngine />
-      <NotificationProvider>
+      <SyncGate>
+        <NotificationProvider>
         <AttendanceProvider>
           <BrowserRouter>
             <Routes>
@@ -105,7 +105,8 @@ export function App() {
             </Routes>
           </BrowserRouter>
         </AttendanceProvider>
-      </NotificationProvider>
+        </NotificationProvider>
+      </SyncGate>
     </AuthProvider>
   );
 }
