@@ -26,3 +26,7 @@ docs/DEMO_LOGINS.md
 .env
 .env.*
 !.env.example
+
+# Deployment lists that hold real staff names and personal email addresses
+deploy/invite-list.tsv
+deploy/*.tsv
