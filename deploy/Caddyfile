@@ -87,6 +87,66 @@ aims.ardhi.org.ug {
 	}
 }
 
+# ── Interim HTTPS hostname (Cloudflare zone aims-co.org) ─────────────────────
+# ardhi.org.ug is still delegated to ns1/ns2.indexhosting.net, which carries no
+# A record for aims.ardhi.org.ug — so the hostnames above cannot resolve yet.
+# aims-co.org IS delegated to Cloudflare, so this hostname obtains a real
+# Let's Encrypt certificate today. DNS record: A aims → 13.140.183.18 (DNS only,
+# no proxy). Drop this block once the ardhi.org.ug delegation is fixed.
+aims.aims-co.org {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:3002
+	}
+
+	handle {
+		root * /srv/aims/production/web/current
+		try_files {path} /index.html
+		file_server
+	}
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html path / /index.html
+	header @html Cache-Control "no-cache, must-revalidate"
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		X-Frame-Options           "SAMEORIGIN"
+		Referrer-Policy           "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/interim-web.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+aims-api.aims-co.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3002 {
+		header_up X-Real-IP {remote_host}
+		health_uri /health
+		health_interval 30s
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		-Server
+	}
+	log {
+		output file /var/log/caddy/interim-api.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
 # NOTE: the apex domain ardhi.org.ug is the organisation's existing website and
 # is deliberately NOT handled here — this server only serves the hostnames
 # above. Do not add an apex block: it would take ardhi.org.ug over.
